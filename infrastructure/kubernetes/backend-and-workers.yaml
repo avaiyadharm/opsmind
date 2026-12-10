@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsmind-backend
+  namespace: opsmind
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: opsmind-backend }
+  template:
+    metadata:
+      labels: { app: opsmind-backend }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: backend
+          image: opsmind-backend:latest
+          args: ["api"]
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: opsmind-config }
+            - secretRef: { name: opsmind-secrets }
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 1500Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsmind-backend
+  namespace: opsmind
+spec:
+  selector: { app: opsmind-backend }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsmind-ml-worker
+  namespace: opsmind
+spec:
+  replicas: 1  # Keep 1 replica for stateful per-server sliding windows unless sharded by server_id
+  selector:
+    matchLabels: { app: opsmind-ml-worker }
+  template:
+    metadata:
+      labels: { app: opsmind-ml-worker }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: ml-worker
+          image: opsmind-backend:latest
+          args: ["worker", "--kinds", "analyze_metrics", "--concurrency", "1"]
+          envFrom:
+            - configMapRef: { name: opsmind-config }
+            - secretRef: { name: opsmind-secrets }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsmind-ai-worker
+  namespace: opsmind
+spec:
+  replicas: 2  # Stateless diagnosis and embedding indexing workers scale horizontally
+  selector:
+    matchLabels: { app: opsmind-ai-worker }
+  template:
+    metadata:
+      labels: { app: opsmind-ai-worker }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: ai-worker
+          image: opsmind-backend:latest
+          args: ["worker", "--kinds", "diagnose_incident,index_document", "--concurrency", "2", "--no-periodic"]
+          envFrom:
+            - configMapRef: { name: opsmind-config }
+            - secretRef: { name: opsmind-secrets }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }

@@ -1,0 +1,4 @@
+# Deep learning + embedding models (optional, CPU). torch 2.2.2 is the last wheel for macOS x86_64.
+torch==2.2.2
+transformers==4.44.2
+sentence-transformers==3.0.1

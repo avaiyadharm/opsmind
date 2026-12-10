@@ -1,0 +1,128 @@
+"""Knowledge base: upload -> validate -> dedupe -> chunk -> embed -> index (Qdrant + DB)."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.container import Container
+from app.core.errors import AppError, Conflict, NotFound
+from app.models import Incident, KnowledgeChunk, KnowledgeDocument
+from app.workers.queue import AI_QUEUE, Task
+from rag_engine.chunking.chunker import chunk_pages
+from rag_engine.loaders.loaders import DocumentError, load
+from rag_engine.pipeline import ChunkRecord
+
+log = logging.getLogger("opsmind.knowledge")
+DOC_TYPES = ("runbook", "documentation", "incident_report", "postmortem", "other")
+
+
+async def upload(session: AsyncSession, c: Container, org_id: str, filename: str, data: bytes, document_type: str,
+                 title: str | None = None, source: str | None = None, enqueue: bool = True) -> KnowledgeDocument:
+    if document_type not in DOC_TYPES:
+        raise AppError(f"document_type must be one of {DOC_TYPES}")
+    try:
+        loaded = load(filename, data, c.settings.max_upload_bytes, title)
+    except DocumentError as exc:
+        raise AppError(str(exc)) from exc
+    dup = (await session.execute(select(KnowledgeDocument).where(KnowledgeDocument.organization_id == org_id,
+                                                                 KnowledgeDocument.content_hash == loaded.content_hash))).scalar_one_or_none()
+    if dup:
+        raise Conflict("identical document already uploaded", {"document_id": dup.id})
+    prev_version = (await session.execute(select(KnowledgeDocument.version).where(
+        KnowledgeDocument.organization_id == org_id, KnowledgeDocument.title == loaded.title)
+        .order_by(KnowledgeDocument.version.desc()))).scalars().first()
+    doc = KnowledgeDocument(organization_id=org_id, title=loaded.title, source=(source or filename)[:300],
+                            document_type=document_type, mime_type=loaded.mime_type, content_hash=loaded.content_hash,
+                            version=(prev_version or 0) + 1, processing_status="pending", meta=loaded.metadata)
+    session.add(doc)
+    await session.flush()
+    chunks = chunk_pages(loaded.pages, 500, 75)
+    session.add_all([KnowledgeChunk(id=f"{doc.id}-{ch.ordinal}", document_id=doc.id, organization_id=org_id,
+                                    ordinal=ch.ordinal, heading=ch.heading[:300], page=ch.page, text=ch.text,
+                                    token_count=ch.token_count) for ch in chunks])
+    doc.chunk_count = len(chunks)
+    await session.commit()
+    if enqueue:
+        await c.queue.enqueue(Task(queue=AI_QUEUE, kind="index_document", payload={"document_id": doc.id}, priority=3, key=f"index:{doc.id}:{doc.version}"))
+    return doc
+
+
+async def index_document(session: AsyncSession, c: Container, document_id: str) -> int:
+    doc = await session.get(KnowledgeDocument, document_id)
+    if doc is None:
+        return 0
+    doc.processing_status = "processing"
+    await session.commit()
+    try:
+        rag = await c.rag()
+        rows = (await session.execute(select(KnowledgeChunk).where(KnowledgeChunk.document_id == doc.id)
+                                      .order_by(KnowledgeChunk.ordinal))).scalars().all()
+        records = [_record(r, doc) for r in rows]
+        await asyncio.to_thread(rag.delete_document, doc.organization_id, doc.id)  # idempotent re-index
+        await asyncio.to_thread(rag.index, records)
+        doc.processing_status, doc.error = "indexed", None
+        doc.meta = {**doc.meta, "embedding_model": rag.embedder.name, "embedding_dim": rag.embedder.dim}
+    except Exception as exc:
+        doc.processing_status, doc.error = "failed", f"{type(exc).__name__}: {exc}"[:1000]
+        await session.commit()
+        raise
+    await session.commit()
+    return len(records)
+
+
+def _record(r: KnowledgeChunk, doc: KnowledgeDocument) -> ChunkRecord:
+    return ChunkRecord(r.id, doc.id, doc.organization_id, doc.title, r.heading, r.text, doc.document_type, r.page, r.ordinal)
+
+
+async def ensure_loaded(session: AsyncSession, c: Container, org_id: str) -> None:
+    """Populate the in-memory chunk cache (BM25 + citation text) from the DB on first use."""
+    rag = await c.rag()
+    if rag.chunks.loaded(org_id):
+        return
+    rows = (await session.execute(select(KnowledgeChunk, KnowledgeDocument).join(KnowledgeDocument)
+                                  .where(KnowledgeChunk.organization_id == org_id,
+                                         KnowledgeDocument.processing_status == "indexed"))).all()
+    rag.chunks.add([_record(ch, doc) for ch, doc in rows])
+    if not rows:
+        rag.chunks._chunks.setdefault(org_id, {})
+
+
+async def search(session: AsyncSession, c: Container, org_id: str, query: str, mode: str = "hybrid", top_k: int = 5,
+                 document_types: list[str] | None = None):
+    await ensure_loaded(session, c, org_id)
+    rag = await c.rag()
+    if mode == "hybrid_rerank" and rag.reranker is None:
+        mode = "hybrid"
+    results = await asyncio.to_thread(rag.search, org_id, query, mode, top_k, 20, document_types)
+    return results, dict(rag.last_timings), rag
+
+
+async def delete_document(session: AsyncSession, c: Container, org_id: str, document_id: str) -> None:
+    doc = (await session.execute(select(KnowledgeDocument).where(KnowledgeDocument.id == document_id,
+                                                                 KnowledgeDocument.organization_id == org_id))).scalar_one_or_none()
+    if doc is None:
+        raise NotFound("document not found")
+    rag = await c.rag()
+    await asyncio.to_thread(rag.delete_document, org_id, doc.id)
+    await session.execute(delete(KnowledgeChunk).where(KnowledgeChunk.document_id == doc.id))
+    await session.delete(doc)
+    await session.commit()
+
+
+async def incident_to_document(session: AsyncSession, c: Container, inc: Incident, hostname: str, diagnosis_summary: str | None) -> KnowledgeDocument | None:
+    """Resolved incidents become retrievable knowledge for future diagnoses."""
+    body = (f"# Incident Report: {inc.title}\n\n## Summary\nServer: {hostname}. Severity: {inc.severity}. "
+            f"Detected: {inc.detected_at.isoformat()}. Resolved: {inc.resolved_at.isoformat() if inc.resolved_at else 'n/a'}.\n"
+            f"Affected metrics: {', '.join(m['metric'] for m in inc.affected_metrics)}.\n\n"
+            f"## Description\n{inc.description}\n\n"
+            + (f"## AI diagnosis summary (unverified hypotheses)\n{diagnosis_summary}\n\n" if diagnosis_summary else "")
+            + f"## Resolution\n{inc.resolution_notes}\n")
+    try:
+        return await upload(session, c, inc.organization_id, f"incident-{inc.id}.md", body.encode(), "incident_report",
+                            title=f"Incident: {inc.title}", source=f"incident:{inc.id}")
+    except Conflict:
+        return None

@@ -1,0 +1,96 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      OPSMIND_EMBEDDING_BACKEND: hashing   # no model downloads / no paid APIs in CI
+      OPSMIND_LLM_PROVIDER: deterministic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt pip-audit==2.7.3
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy
+      - name: Tests with coverage
+        run: pytest -q -p no:logging --cov --cov-report=xml --cov-report=term
+      - name: Dependency audit
+        run: pip-audit -r requirements.txt || true
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage, path: coverage.xml }
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env: { POSTGRES_DB: opsmind, POSTGRES_USER: opsmind, POSTGRES_PASSWORD: ci-only-password }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U opsmind" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Alembic migrations apply on PostgreSQL
+        env: { OPSMIND_DATABASE_URL: "postgresql+asyncpg://opsmind:ci-only-password@localhost:5432/opsmind", OPSMIND_JWT_SECRET: ci }
+        run: cd backend && PYTHONPATH=.:.. python -m app.database.migrate
+      - name: Backend + integration tests on PostgreSQL and Redis
+        env:
+          OPSMIND_TEST_DATABASE_URL: "postgresql+asyncpg://opsmind:ci-only-password@localhost:5432/opsmind"
+          OPSMIND_TEST_REDIS_URL: "redis://localhost:6379/15"
+          OPSMIND_EMBEDDING_BACKEND: hashing
+        run: pytest backend/tests tests/integration -q -p no:logging
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --audit-level=high --omit=dev || true
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: pip install -r requirements.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Isolated stack + Playwright (SQLite, in-process workers, no LLM, offline embeddings)
+        run: PYTHON=python scripts/ci_e2e.sh
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infrastructure/docker/backend.Dockerfile -t opsmind-backend:ci .
+      - run: docker build -f infrastructure/docker/frontend.Dockerfile -t opsmind-frontend:ci .

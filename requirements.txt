@@ -1,0 +1,33 @@
+# Core backend / agent (pinned; tested on Python 3.11, macOS x86_64 + Linux)
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+pydantic-settings==2.6.1
+sqlalchemy[asyncio]==2.0.36
+alembic==1.14.0
+asyncpg==0.30.0
+aiosqlite==0.20.0
+httpx==0.28.1
+psutil==6.1.0
+argon2-cffi==23.1.0
+pyjwt==2.10.1
+redis==5.2.1
+python-multipart==0.0.19
+orjson==3.10.12
+pypdf==5.1.0
+# ML
+numpy==1.26.4
+pandas==2.2.3
+scipy==1.13.1
+scikit-learn==1.5.2
+joblib==1.4.2
+# RAG
+qdrant-client==1.12.1
+rank-bm25==0.2.2
+# Testing / quality
+pytest==8.3.4
+pytest-asyncio==0.24.0
+pytest-cov==6.0.0
+ruff==0.8.3
+mypy==1.13.0
+psycopg2-binary==2.9.10  # sync driver for Alembic migrations

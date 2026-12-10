@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-06T16:59:00.734784+00:00",
+  "dataset_source": "synthetic:opsmind-generator-v1",
+  "hardware": {
+    "platform": "macOS-26.6.2-x86_64-i386-64bit",
+    "processor": "i386",
+    "python": "3.11.15"
+  },
+  "data": {
+    "rows": 31692,
+    "anomaly_fraction": 0.1176,
+    "servers": 4,
+    "test_rows": 6341
+  },
+  "models": {
+    "zscore": {
+      "precision": 0.551,
+      "recall": 0.3767,
+      "f1": 0.4475,
+      "accuracy": 0.9369,
+      "false_positive_rate": 0.0223,
+      "pr_auc": 0.6242,
+      "confusion_matrix": {
+        "tn": 5779,
+        "fp": 132,
+        "fn": 268,
+        "tp": 162
+      },
+      "event_recall": 1.0,
+      "events": 8,
+      "events_detected": 8,
+      "mean_detection_latency_s": 4.4,
+      "p90_detection_latency_s": 10.5,
+      "train_seconds": 0.014,
+      "inference_ms_per_sample": 0.00012,
+      "threshold": 3.0
+    },
+    "isolation_forest": {
+      "precision": 0.8232,
+      "recall": 0.7256,
+      "f1": 0.7713,
+      "accuracy": 0.9708,
+      "false_positive_rate": 0.0113,
+      "pr_auc": 0.6987,
+      "confusion_matrix": {
+        "tn": 5844,
+        "fp": 67,
+        "fn": 118,
+        "tp": 312
+      },
+      "event_recall": 1.0,
+      "events": 8,
+      "events_detected": 8,
+      "mean_detection_latency_s": 0.6,
+      "p90_detection_latency_s": 1.5,
+      "train_seconds": 0.466,
+      "inference_ms_per_sample": 0.00693,
+      "threshold": 0.47764
+    },
+    "one_class_svm": {
+      "precision": 0.8688,
+      "recall": 0.9698,
+      "f1": 0.9165,
+      "accuracy": 0.988,
+      "false_positive_rate": 0.0107,
+      "pr_auc": 0.8553,
+      "confusion_matrix": {
+        "tn": 5848,
+        "fp": 63,
+        "fn": 13,
+        "tp": 417
+      },
+      "event_recall": 1.0,
+      "events": 8,
+      "events_detected": 8,
+      "mean_detection_latency_s": 0.0,
+      "p90_detection_latency_s": 0.0,
+      "train_seconds": 0.054,
+      "inference_ms_per_sample": 0.01599,
+      "threshold": 0.92852
+    },
+    "autoencoder": {
+      "precision": 0.8306,
+      "recall": 0.9465,
+      "f1": 0.8848,
+      "accuracy": 0.9833,
+      "false_positive_rate": 0.014,
+      "pr_auc": 0.9267,
+      "confusion_matrix": {
+        "tn": 5828,
+        "fp": 83,
+        "fn": 23,
+        "tp": 407
+      },
+      "event_recall": 1.0,
+      "events": 8,
+      "events_detected": 8,
+      "mean_detection_latency_s": 0.0,
+      "p90_detection_latency_s": 0.0,
+      "train_seconds": 4.589,
+      "inference_ms_per_sample": 0.00047,
+      "threshold": 0.57265
+    }
+  },
+  "best_by_test_f1": "one_class_svm",
+  "notes": [
+    "Synthetic labelled data; results do not represent production performance.",
+    "Thresholds chosen on validation split, metrics reported on unseen test split.",
+    "z-score baseline uses fixed |z|>=3 threshold (no tuning).",
+    "Autoencoder and One-Class SVM are fit on rows labelled normal (semi-supervised); Isolation Forest and z-score are fit on all training rows (unsupervised), so the comparison favours the semi-supervised models, which need labelled normal data in practice."
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-06T15:24:42.075542+00:00",
+  "hardware": {
+    "platform": "macOS-26.6.2-x86_64-i386-64bit",
+    "python": "3.11.15",
+    "logical_cores": 16,
+    "physical_cores": 8,
+    "memory_gb": 64.0
+  },
+  "agent_cpu": {
+    "ticks": 2,
+    "interval_seconds": 5.0,
+    "wall_seconds": 10.01,
+    "process_cpu_seconds": 0.15,
+    "cpu_overhead_percent": 1.498,
+    "collect_tick_ms_mean": 74.52,
+    "collect_tick_ms_max": 81.41
+  },
+  "detection_delay": {
+    "samples_to_confirm": 2,
+    "delay_seconds_at_5s_interval": 10,
+    "min_consecutive": 2
+  },
+  "ingestion_100_agents": {
+    "simulated_agents": 100,
+    "rounds": 3,
+    "total_requests": 300,
+    "errors": 0,
+    "total_seconds": 3.64,
+    "throughput_req_per_sec": 82.4,
+    "latency_p50_ms": 636.54,
+    "latency_p95_ms": 1101.85,
+    "latency_max_ms": 1252.12
+  },
+  "rag": {
+    "minilm": {
+      "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+      "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "queries": 30,
+      "k": 5,
+      "chunks_indexed": 50,
+      "results": {
+        "sparse": {
+          "recall": 0.9833,
+          "precision": 0.28,
+          "mrr": 0.9667,
+          "ndcg": 0.9542,
+          "hit_rate": 1.0,
+          "latency_ms_p50": 0.06,
+          "latency_ms_p95": 0.16
+        },
+        "dense": {
+          "recall": 1.0,
+          "precision": 0.2867,
+          "mrr": 0.9667,
+          "ndcg": 0.9727,
+          "hit_rate": 1.0,
+          "latency_ms_p50": 13.0,
+          "latency_ms_p95": 15.39
+        },
+        "hybrid": {
+          "recall": 1.0,
+          "precision": 0.2867,
+          "mrr": 0.9833,
+          "ndcg": 0.9797,
+          "hit_rate": 1.0,
+          "latency_ms_p50": 14.54,
+          "latency_ms_p95": 20.25
+        },
+        "hybrid_rerank": {
+          "recall": 1.0,
+          "precision": 0.2867,
+          "mrr": 1.0,
+          "ndcg": 0.9946,
+          "hit_rate": 1.0,
+          "latency_ms_p50": 627.37,
+          "latency_ms_p95": 697.45
+        }
+      }
+    },
+    "hashing": {
+      "embedding_model": "hashing-384",
+      "reranker": null,
+      "queries": 30,
+      "k": 5,
+      "chunks_indexed": 50,
+      "results": {
+        "sparse": {
+          "recall": 0.9833,
+          "precision": 0.28,
+          "mrr": 0.9667,
+          "ndcg": 0.9542,
+          "hit_rate": 1.0,
+          "latency_ms_p50": 0.04,
+          "latency_ms_p95": 0.08
+        },
+        "dense": {
+          "recall": 0.8833,
+          "precision": 0.2467,
+          "mrr": 0.8094,
+          "ndcg": 0.8096,
+          "hit_rate": 0.9333,
+          "latency_ms_p50": 1.43,
+          "latency_ms_p95": 1.8
+        },
+        "hybrid": {
+          "recall": 0.9333,
+          "precision": 0.2667,
+          "mrr": 0.9167,
+          "ndcg": 0.9014,
+          "hit_rate": 0.9667,
+          "latency_ms_p50": 1.54,
+          "latency_ms_p95": 1.72
+        }
+      }
+    }
+  }
+}
