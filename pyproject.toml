@@ -1,0 +1,38 @@
+[project]
+name = "opsmind"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "AI-powered infrastructure monitoring, anomaly detection and root cause analysis"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "backend"]
+testpaths = ["backend/tests", "tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning", "ignore:OPSMIND_JWT_SECRET:UserWarning", "ignore::UserWarning:pydantic"]
+markers = ["slow: needs model downloads / long running", "integration: needs external services"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["frontend", "backend/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["UP017", "E501", "S110", "B027", "B008", "S101", "S311", "UP007", "B904", "S105", "S106", "S603", "S607", "E731", "B023"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = false
+files = ["agent", "ml_engine", "rag_engine", "ai_engine", "backend/app"]
+mypy_path = "backend"
+explicit_package_bases = true
+
+[tool.coverage.run]
+source = ["agent", "ml_engine", "rag_engine", "ai_engine", "backend/app"]
+omit = ["*/migrations/*", "*/tests/*"]
+concurrency = ["greenlet", "thread"]

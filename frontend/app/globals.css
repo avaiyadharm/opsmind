@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens (HSL triplets). Dark is the primary theme; light is fully supported. */
+:root {
+  --background: 0 0% 99%;
+  --foreground: 240 10% 10%;
+  --panel: 0 0% 100%;
+  --muted: 240 5% 95%;
+  --muted-foreground: 240 4% 42%;
+  --border: 240 6% 89%;
+  --input: 240 6% 86%;
+  --ring: 221 83% 53%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 240 5% 94%;
+  --accent-foreground: 240 6% 12%;
+  --violet: 262 70% 58%;
+  --success: 152 60% 36%;
+  --warning: 36 92% 44%;
+  --danger: 0 72% 50%;
+  --info: 199 85% 42%;
+  --chart-grid: 240 6% 90%;
+}
+
+.dark {
+  --background: 240 10% 4.5%;
+  --foreground: 240 5% 93%;
+  --panel: 240 8% 7%;
+  --muted: 240 6% 12%;
+  --muted-foreground: 240 5% 62%;
+  --border: 240 5% 15%;
+  --input: 240 5% 19%;
+  --ring: 217 91% 60%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 240 10% 4%;
+  --accent: 240 5% 13%;
+  --accent-foreground: 240 5% 93%;
+  --violet: 263 80% 68%;
+  --success: 152 55% 48%;
+  --warning: 38 92% 55%;
+  --danger: 0 80% 62%;
+  --info: 199 85% 55%;
+  --chart-grid: 240 5% 15%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+}
+
+.react-flow__attribution {
+  display: none;
+}
+.markdown p {
+  margin: 0.4rem 0;
+}
+.markdown ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+  margin: 0.4rem 0;
+}
+.markdown ol {
+  list-style: decimal;
+  padding-left: 1.2rem;
+  margin: 0.4rem 0;
+}
+.markdown code {
+  @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+}
+.markdown strong {
+  font-weight: 600;
+}
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  overflow: hidden;
+}
+.react-flow__controls-button {
+  background: hsl(var(--panel));
+  border-bottom-color: hsl(var(--border));
+  fill: hsl(var(--foreground));
+}
+.react-flow__controls-button:hover {
+  background: hsl(var(--accent));
+}

@@ -1,0 +1,23 @@
+{
+  "target": "cpu_usage",
+  "lookback": 36,
+  "horizon": 6,
+  "interval_seconds": 5,
+  "test_windows": 1547,
+  "dataset_source": "synthetic:opsmind-generator-v1",
+  "persistence": {
+    "mae": 3.9224,
+    "rmse": 7.5892
+  },
+  "moving_average": {
+    "mae": 5.1779,
+    "rmse": 9.8419
+  },
+  "lstm": {
+    "mae": 5.1364,
+    "rmse": 10.7467,
+    "train_seconds": 4.28
+  },
+  "lstm_beats_baselines": false,
+  "verdict": "LSTM does not beat simple baselines on this data; use baseline in production"
+}

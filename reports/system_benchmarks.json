@@ -1,0 +1,119 @@
+{
+  "generated_at": "2026-12-07T03:13:07.184031+00:00",
+  "api": "http://localhost:8000",
+  "host": {
+    "platform": "macOS-26.6.2-x86_64-i386-64bit",
+    "processor": "i386"
+  },
+  "read_queries": {
+    "dashboard_summary_1h": {
+      "p50_ms": 9.39,
+      "p95_ms": 10.17
+    },
+    "metrics_history_24h": {
+      "p50_ms": 13.98,
+      "p95_ms": 18.8
+    },
+    "metrics_history_1h": {
+      "p50_ms": 15.11,
+      "p95_ms": 16.37
+    },
+    "logs_search": {
+      "p50_ms": 48.99,
+      "p95_ms": 54.22
+    },
+    "incidents_list": {
+      "p50_ms": 14.47,
+      "p95_ms": 17.23
+    },
+    "servers_list": {
+      "p50_ms": 17.49,
+      "p95_ms": 20.56
+    }
+  },
+  "websocket": [
+    {
+      "clients": 100,
+      "connected": 100,
+      "agents": 20,
+      "events_sent": 440,
+      "deliveries_expected": 44000,
+      "deliveries_received": 44000,
+      "delivery_ratio": 1.0,
+      "latency_ms_p50": 31.1,
+      "latency_ms_p95": 84.67,
+      "latency_ms_max": 132.29
+    },
+    {
+      "clients": 500,
+      "connected": 500,
+      "agents": 20,
+      "events_sent": 280,
+      "deliveries_expected": 140000,
+      "deliveries_received": 140000,
+      "delivery_ratio": 1.0,
+      "latency_ms_p50": 76.2,
+      "latency_ms_p95": 161.35,
+      "latency_ms_max": 324.39
+    }
+  ],
+  "incident_latency": {
+    "runs": [
+      {
+        "server": "latbench-4076b5",
+        "created_after_confirming_ingest_ms": 66.6,
+        "diagnosed_after_created_ms": 40.2
+      },
+      {
+        "server": "latbench-0c40ef",
+        "created_after_confirming_ingest_ms": 53.4,
+        "diagnosed_after_created_ms": 36.9
+      },
+      {
+        "server": "latbench-2f28b2",
+        "created_after_confirming_ingest_ms": 66.2,
+        "diagnosed_after_created_ms": 32.5
+      }
+    ],
+    "incident_created_ms_median": 66.2,
+    "diagnosis_ms_median": 36.9
+  },
+  "worker_throughput_shards2": {
+    "servers": 50,
+    "events": 10000,
+    "analysis_tasks": 200,
+    "ingest_seconds": 8.56,
+    "ingest_events_per_s": 1167.9,
+    "drain_seconds": 52.85,
+    "events_analysed_per_s": 189.2
+  },
+  "worker_throughput_shards1_run1": {
+    "servers": 50,
+    "events": 10000,
+    "analysis_tasks": 200,
+    "ingest_seconds": 8.0,
+    "ingest_events_per_s": 1250.1,
+    "drain_seconds": 122.89,
+    "events_analysed_per_s": 81.4
+  },
+  "worker_throughput_shards1_run2": {
+    "servers": 50,
+    "events": 10000,
+    "analysis_tasks": 200,
+    "transport_retries": 0,
+    "ingest_seconds": 7.5,
+    "ingest_events_per_s": 1333.5,
+    "drain_seconds": 126.47,
+    "events_analysed_per_s": 79.1
+  },
+  "worker_throughput_shards1_run3": {
+    "servers": 50,
+    "events": 10000,
+    "analysis_tasks": 200,
+    "transport_retries": 0,
+    "ingest_seconds": 7.69,
+    "ingest_events_per_s": 1300.3,
+    "drain_seconds": 96.69,
+    "events_analysed_per_s": 103.4
+  }
+}

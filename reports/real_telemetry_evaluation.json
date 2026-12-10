@@ -1,0 +1,2081 @@
+{
+  "source": "real:real_macbook_metrics.csv (OpsMind agent, authorised development machine, unlabelled)",
+  "samples": 653,
+  "hours": 0.91,
+  "wall_clock_hours": 10.38,
+  "outages_over_60s": 1,
+  "cpu": {
+    "count": 653.0,
+    "mean": 21.21,
+    "std": 14.05,
+    "min": 0.0,
+    "25%": 12.81,
+    "50%": 16.06,
+    "75%": 25.47,
+    "max": 95.3
+  },
+  "memory": {
+    "count": 653.0,
+    "mean": 53.27,
+    "std": 4.31,
+    "min": 30.6,
+    "25%": 53.9,
+    "50%": 54.2,
+    "75%": 54.5,
+    "max": 55.4
+  },
+  "detectors": {
+    "autoencoder": {
+      "global": {
+        "model": "autoencoder:20261206165900",
+        "alarms": 5,
+        "alarms_after_warmup": 5,
+        "alarms_per_hour": 5.51,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:32:12.674992+00:00",
+            "cpu": 14.53,
+            "memory": 54.7,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9207
+          },
+          {
+            "t": "2026-12-06 16:32:52.672485+00:00",
+            "cpu": 15.09,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.58
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3248
+          },
+          {
+            "t": "2026-12-06 16:36:17.671137+00:00",
+            "cpu": 12.74,
+            "memory": 55.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.26
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.4724
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0969
+          },
+          {
+            "t": "2026-12-06 17:07:47.698860+00:00",
+            "cpu": 37.43,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.12
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2632
+          }
+        ]
+      },
+      "baseline": {
+        "model": "autoencoder:20261206165900",
+        "alarms": 7,
+        "alarms_after_warmup": 3,
+        "alarms_per_hour": 7.37,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:32:12.674992+00:00",
+            "cpu": 14.53,
+            "memory": 54.7,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9207
+          },
+          {
+            "t": "2026-12-06 16:32:52.672485+00:00",
+            "cpu": 15.09,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.58
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3248
+          },
+          {
+            "t": "2026-12-06 16:36:17.671137+00:00",
+            "cpu": 12.74,
+            "memory": 55.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.26
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.4724
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0969
+          },
+          {
+            "t": "2026-12-06 17:22:47.927260+00:00",
+            "cpu": 79.04,
+            "memory": 41.6,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 27.69
+              },
+              {
+                "metric": "cpu",
+                "deviation": 7.06
+              },
+              {
+                "metric": "processes",
+                "deviation": 5.0
+              }
+            ],
+            "score": 5.6175
+          },
+          {
+            "t": "2026-12-06 17:23:49.227786+00:00",
+            "cpu": 30.79,
+            "memory": 32.5,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 25.1
+              },
+              {
+                "metric": "cpu",
+                "deviation": 11.36
+              },
+              {
+                "metric": "network",
+                "deviation": 10.35
+              }
+            ],
+            "score": 19.7387
+          },
+          {
+            "t": "2026-12-07 02:53:04.045787+00:00",
+            "cpu": 41.9,
+            "memory": 35.5,
+            "contributors": [
+              {
+                "metric": "telemetry_gap",
+                "deviation": 19.0
+              },
+              {
+                "metric": "memory",
+                "deviation": 8.23
+              },
+              {
+                "metric": "cpu",
+                "deviation": 6.29
+              }
+            ],
+            "score": 24.7851
+          }
+        ]
+      }
+    },
+    "isolation_forest": {
+      "global": {
+        "model": "isolation_forest:20261206165855",
+        "alarms": 19,
+        "alarms_after_warmup": 19,
+        "alarms_per_hour": 20.94,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 0.514
+          },
+          {
+            "t": "2026-12-06 16:38:07.671070+00:00",
+            "cpu": 9.29,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.25
+              }
+            ],
+            "score": 0.4794
+          },
+          {
+            "t": "2026-12-06 16:39:17.675324+00:00",
+            "cpu": 19.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.75
+              }
+            ],
+            "score": 0.5407
+          },
+          {
+            "t": "2026-12-06 16:43:42.666048+00:00",
+            "cpu": 11.41,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 8.46
+              }
+            ],
+            "score": 0.4897
+          },
+          {
+            "t": "2026-12-06 16:44:52.662869+00:00",
+            "cpu": 36.11,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.74
+              },
+              {
+                "metric": "processes",
+                "deviation": 3.19
+              }
+            ],
+            "score": 0.5158
+          },
+          {
+            "t": "2026-12-06 16:45:12.683524+00:00",
+            "cpu": 14.7,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.57
+              },
+              {
+                "metric": "network",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.492
+          },
+          {
+            "t": "2026-12-06 16:46:12.689619+00:00",
+            "cpu": 28.32,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.16
+              }
+            ],
+            "score": 0.5014
+          },
+          {
+            "t": "2026-12-06 16:47:57.685956+00:00",
+            "cpu": 38.36,
+            "memory": 53.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.41
+              }
+            ],
+            "score": 0.4967
+          },
+          {
+            "t": "2026-12-06 16:50:22.667192+00:00",
+            "cpu": 12.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.46
+              }
+            ],
+            "score": 0.5059
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.51
+              }
+            ],
+            "score": 0.4892
+          },
+          {
+            "t": "2026-12-06 16:59:02.690752+00:00",
+            "cpu": 30.05,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "processes",
+                "deviation": 3.14
+              }
+            ],
+            "score": 0.5401
+          },
+          {
+            "t": "2026-12-06 17:00:22.663963+00:00",
+            "cpu": 12.18,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.66
+              }
+            ],
+            "score": 0.4826
+          },
+          {
+            "t": "2026-12-06 17:02:12.685588+00:00",
+            "cpu": 13.33,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.1
+              }
+            ],
+            "score": 0.4998
+          },
+          {
+            "t": "2026-12-06 17:05:07.705219+00:00",
+            "cpu": 19.08,
+            "memory": 54.8,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 9.47
+              },
+              {
+                "metric": "processes",
+                "deviation": 3.03
+              }
+            ],
+            "score": 0.5403
+          },
+          {
+            "t": "2026-12-06 17:06:02.711092+00:00",
+            "cpu": 36.45,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.92
+              }
+            ],
+            "score": 0.527
+          },
+          {
+            "t": "2026-12-06 17:13:17.679890+00:00",
+            "cpu": 17.83,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.79
+              }
+            ],
+            "score": 0.508
+          },
+          {
+            "t": "2026-12-06 17:15:27.705793+00:00",
+            "cpu": 28.07,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 3.63
+              }
+            ],
+            "score": 0.5248
+          },
+          {
+            "t": "2026-12-06 17:20:22.749148+00:00",
+            "cpu": 33.33,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.72
+              }
+            ],
+            "score": 0.5289
+          },
+          {
+            "t": "2026-12-06 17:22:22.813946+00:00",
+            "cpu": 57.96,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.14
+              }
+            ],
+            "score": 0.4849
+          }
+        ]
+      },
+      "baseline": {
+        "model": "isolation_forest:20261206165855",
+        "alarms": 14,
+        "alarms_after_warmup": 2,
+        "alarms_per_hour": 4.91,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 0.514
+          },
+          {
+            "t": "2026-12-06 16:38:07.671070+00:00",
+            "cpu": 9.29,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.25
+              }
+            ],
+            "score": 0.4794
+          },
+          {
+            "t": "2026-12-06 16:39:17.675324+00:00",
+            "cpu": 19.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.75
+              }
+            ],
+            "score": 0.5407
+          },
+          {
+            "t": "2026-12-06 16:43:42.666048+00:00",
+            "cpu": 11.41,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 8.46
+              }
+            ],
+            "score": 0.4897
+          },
+          {
+            "t": "2026-12-06 16:44:52.662869+00:00",
+            "cpu": 36.11,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.74
+              },
+              {
+                "metric": "processes",
+                "deviation": 3.19
+              }
+            ],
+            "score": 0.5158
+          },
+          {
+            "t": "2026-12-06 16:45:12.683524+00:00",
+            "cpu": 14.7,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.57
+              },
+              {
+                "metric": "network",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.492
+          },
+          {
+            "t": "2026-12-06 16:46:12.689619+00:00",
+            "cpu": 28.32,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.16
+              }
+            ],
+            "score": 0.5014
+          },
+          {
+            "t": "2026-12-06 16:47:57.685956+00:00",
+            "cpu": 38.36,
+            "memory": 53.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.41
+              }
+            ],
+            "score": 0.4967
+          },
+          {
+            "t": "2026-12-06 16:50:22.667192+00:00",
+            "cpu": 12.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.46
+              }
+            ],
+            "score": 0.5059
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.51
+              }
+            ],
+            "score": 0.4892
+          },
+          {
+            "t": "2026-12-06 16:59:02.690752+00:00",
+            "cpu": 30.05,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "processes",
+                "deviation": 3.14
+              }
+            ],
+            "score": 0.5401
+          },
+          {
+            "t": "2026-12-06 17:00:22.663963+00:00",
+            "cpu": 12.18,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.66
+              }
+            ],
+            "score": 0.4826
+          },
+          {
+            "t": "2026-12-06 17:22:37.832489+00:00",
+            "cpu": 75.62,
+            "memory": 45.0,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 11.15
+              },
+              {
+                "metric": "cpu",
+                "deviation": 8.8
+              },
+              {
+                "metric": "processes",
+                "deviation": 4.77
+              }
+            ],
+            "score": 0.5893
+          },
+          {
+            "t": "2026-12-07 02:53:13.801683+00:00",
+            "cpu": 70.76,
+            "memory": 36.4,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 10.32
+              },
+              {
+                "metric": "memory",
+                "deviation": 9.04
+              },
+              {
+                "metric": "network",
+                "deviation": 3.99
+              }
+            ],
+            "score": 0.6501
+          }
+        ]
+      }
+    },
+    "one_class_svm": {
+      "global": {
+        "model": "one_class_svm:20261206165856",
+        "alarms": 42,
+        "alarms_after_warmup": 42,
+        "alarms_per_hour": 46.29,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:32:22.677468+00:00",
+            "cpu": 19.0,
+            "memory": 55.2,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0494
+          },
+          {
+            "t": "2026-12-06 16:32:37.698784+00:00",
+            "cpu": 15.96,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.14
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1698
+          },
+          {
+            "t": "2026-12-06 16:32:52.672485+00:00",
+            "cpu": 15.09,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.58
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.5002
+          },
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.22
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7572
+          },
+          {
+            "t": "2026-12-06 16:38:07.671070+00:00",
+            "cpu": 9.29,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.28
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3022
+          },
+          {
+            "t": "2026-12-06 16:39:17.675324+00:00",
+            "cpu": 19.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.8
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.8933
+          },
+          {
+            "t": "2026-12-06 16:40:07.669154+00:00",
+            "cpu": 11.46,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.36
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.6711
+          },
+          {
+            "t": "2026-12-06 16:40:22.669768+00:00",
+            "cpu": 14.14,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9285
+          },
+          {
+            "t": "2026-12-06 16:40:37.665734+00:00",
+            "cpu": 16.36,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.02
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3921
+          },
+          {
+            "t": "2026-12-06 16:41:07.668674+00:00",
+            "cpu": 17.16,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0052
+          },
+          {
+            "t": "2026-12-06 16:43:42.666048+00:00",
+            "cpu": 11.41,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 8.52
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7962
+          },
+          {
+            "t": "2026-12-06 16:44:02.664607+00:00",
+            "cpu": 9.12,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.26
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2917
+          },
+          {
+            "t": "2026-12-06 16:44:32.656224+00:00",
+            "cpu": 15.87,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1235
+          },
+          {
+            "t": "2026-12-06 16:44:52.662869+00:00",
+            "cpu": 36.11,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.94
+              },
+              {
+                "metric": "processes",
+                "deviation": 3.56
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7031
+          },
+          {
+            "t": "2026-12-06 16:46:12.689619+00:00",
+            "cpu": 28.32,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.33
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.364
+          },
+          {
+            "t": "2026-12-06 16:47:07.673969+00:00",
+            "cpu": 26.5,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9836
+          },
+          {
+            "t": "2026-12-06 16:47:42.682474+00:00",
+            "cpu": 25.16,
+            "memory": 53.9,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              },
+              {
+                "metric": "cpu",
+                "deviation": 3.04
+              }
+            ],
+            "score": 1.3783
+          },
+          {
+            "t": "2026-12-06 16:47:57.685956+00:00",
+            "cpu": 38.36,
+            "memory": 53.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.63
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.606
+          },
+          {
+            "t": "2026-12-06 16:50:22.667192+00:00",
+            "cpu": 12.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.4193
+          },
+          {
+            "t": "2026-12-06 16:51:32.677009+00:00",
+            "cpu": 16.48,
+            "memory": 55.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.51
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3173
+          },
+          {
+            "t": "2026-12-06 16:55:02.664293+00:00",
+            "cpu": 11.04,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.39
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1506
+          },
+          {
+            "t": "2026-12-06 16:56:02.661803+00:00",
+            "cpu": 22.23,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.25
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0098
+          },
+          {
+            "t": "2026-12-06 16:57:27.684912+00:00",
+            "cpu": 13.91,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.24
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.75
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2664
+          },
+          {
+            "t": "2026-12-06 16:58:57.693765+00:00",
+            "cpu": 22.31,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "processes",
+                "deviation": 4.77
+              },
+              {
+                "metric": "network",
+                "deviation": 4.3
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.8555
+          },
+          {
+            "t": "2026-12-06 17:00:22.663963+00:00",
+            "cpu": 12.18,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.82
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0183
+          },
+          {
+            "t": "2026-12-06 17:02:12.685588+00:00",
+            "cpu": 13.33,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.26
+              },
+              {
+                "metric": "memory",
+                "deviation": 3.1
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.5837
+          },
+          {
+            "t": "2026-12-06 17:04:07.691409+00:00",
+            "cpu": 36.88,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.0
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9481
+          },
+          {
+            "t": "2026-12-06 17:06:02.711092+00:00",
+            "cpu": 36.45,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.02
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.78
+          },
+          {
+            "t": "2026-12-06 17:06:57.694366+00:00",
+            "cpu": 13.0,
+            "memory": 54.8,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.35
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9372
+          },
+          {
+            "t": "2026-12-06 17:08:32.689176+00:00",
+            "cpu": 15.8,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.89
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0176
+          },
+          {
+            "t": "2026-12-06 17:08:57.700234+00:00",
+            "cpu": 16.72,
+            "memory": 53.9,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.48
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.6937
+          },
+          {
+            "t": "2026-12-06 17:10:07.675677+00:00",
+            "cpu": 11.01,
+            "memory": 53.6,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0427
+          },
+          {
+            "t": "2026-12-06 17:13:17.679890+00:00",
+            "cpu": 17.83,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.99
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.8672
+          },
+          {
+            "t": "2026-12-06 17:14:17.685070+00:00",
+            "cpu": 13.75,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.9
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1506
+          },
+          {
+            "t": "2026-12-06 17:15:27.705793+00:00",
+            "cpu": 28.07,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 3.66
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.4556
+          },
+          {
+            "t": "2026-12-06 17:18:02.765242+00:00",
+            "cpu": 51.62,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "processes",
+                "deviation": 3.3
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0727
+          },
+          {
+            "t": "2026-12-06 17:18:42.740103+00:00",
+            "cpu": 34.48,
+            "memory": 53.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.76
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2796
+          },
+          {
+            "t": "2026-12-06 17:20:22.749148+00:00",
+            "cpu": 33.33,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.78
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.9397
+          },
+          {
+            "t": "2026-12-06 17:20:52.736152+00:00",
+            "cpu": 27.6,
+            "memory": 53.7,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.03
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2061
+          },
+          {
+            "t": "2026-12-06 17:21:42.761374+00:00",
+            "cpu": 48.04,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1593
+          },
+          {
+            "t": "2026-12-06 17:21:57.751620+00:00",
+            "cpu": 46.8,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.87
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.5349
+          }
+        ]
+      },
+      "baseline": {
+        "model": "one_class_svm:20261206165856",
+        "alarms": 29,
+        "alarms_after_warmup": 3,
+        "alarms_per_hour": 7.37,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:32:22.677468+00:00",
+            "cpu": 19.0,
+            "memory": 55.2,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0494
+          },
+          {
+            "t": "2026-12-06 16:32:37.698784+00:00",
+            "cpu": 15.96,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.14
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1698
+          },
+          {
+            "t": "2026-12-06 16:32:52.672485+00:00",
+            "cpu": 15.09,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.58
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.5002
+          },
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.22
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7572
+          },
+          {
+            "t": "2026-12-06 16:38:07.671070+00:00",
+            "cpu": 9.29,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.28
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3022
+          },
+          {
+            "t": "2026-12-06 16:39:17.675324+00:00",
+            "cpu": 19.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.8
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.8933
+          },
+          {
+            "t": "2026-12-06 16:40:07.669154+00:00",
+            "cpu": 11.46,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.36
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.6711
+          },
+          {
+            "t": "2026-12-06 16:40:22.669768+00:00",
+            "cpu": 14.14,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9285
+          },
+          {
+            "t": "2026-12-06 16:40:37.665734+00:00",
+            "cpu": 16.36,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.02
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3921
+          },
+          {
+            "t": "2026-12-06 16:41:07.668674+00:00",
+            "cpu": 17.16,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0052
+          },
+          {
+            "t": "2026-12-06 16:43:42.666048+00:00",
+            "cpu": 11.41,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 8.52
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7962
+          },
+          {
+            "t": "2026-12-06 16:44:02.664607+00:00",
+            "cpu": 9.12,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.26
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2917
+          },
+          {
+            "t": "2026-12-06 16:44:32.656224+00:00",
+            "cpu": 15.87,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1235
+          },
+          {
+            "t": "2026-12-06 16:44:52.662869+00:00",
+            "cpu": 36.11,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.94
+              },
+              {
+                "metric": "processes",
+                "deviation": 3.56
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.7031
+          },
+          {
+            "t": "2026-12-06 16:46:12.689619+00:00",
+            "cpu": 28.32,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 4.33
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.364
+          },
+          {
+            "t": "2026-12-06 16:47:07.673969+00:00",
+            "cpu": 26.5,
+            "memory": 54.5,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 0.9836
+          },
+          {
+            "t": "2026-12-06 16:47:42.682474+00:00",
+            "cpu": 25.16,
+            "memory": 53.9,
+            "contributors": [
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              },
+              {
+                "metric": "cpu",
+                "deviation": 3.04
+              }
+            ],
+            "score": 1.3783
+          },
+          {
+            "t": "2026-12-06 16:47:57.685956+00:00",
+            "cpu": 38.36,
+            "memory": 53.5,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 5.63
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.606
+          },
+          {
+            "t": "2026-12-06 16:50:22.667192+00:00",
+            "cpu": 12.84,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.4193
+          },
+          {
+            "t": "2026-12-06 16:51:32.677009+00:00",
+            "cpu": 16.48,
+            "memory": 55.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.51
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.3173
+          },
+          {
+            "t": "2026-12-06 16:55:02.664293+00:00",
+            "cpu": 11.04,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.39
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.1506
+          },
+          {
+            "t": "2026-12-06 16:56:02.661803+00:00",
+            "cpu": 22.23,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.25
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0098
+          },
+          {
+            "t": "2026-12-06 16:57:27.684912+00:00",
+            "cpu": 13.91,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.24
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.75
+          },
+          {
+            "t": "2026-12-06 16:57:47.681317+00:00",
+            "cpu": 7.89,
+            "memory": 54.1,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.5
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.2664
+          },
+          {
+            "t": "2026-12-06 16:58:57.693765+00:00",
+            "cpu": 22.31,
+            "memory": 54.9,
+            "contributors": [
+              {
+                "metric": "processes",
+                "deviation": 4.77
+              },
+              {
+                "metric": "network",
+                "deviation": 4.3
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.8555
+          },
+          {
+            "t": "2026-12-06 17:00:22.663963+00:00",
+            "cpu": 12.18,
+            "memory": 54.6,
+            "contributors": [
+              {
+                "metric": "cpu",
+                "deviation": 3.82
+              },
+              {
+                "metric": "disk",
+                "deviation": 3.09
+              }
+            ],
+            "score": 1.0183
+          },
+          {
+            "t": "2026-12-06 17:22:42.793410+00:00",
+            "cpu": 67.37,
+            "memory": 41.7,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 22.25
+              },
+              {
+                "metric": "cpu",
+                "deviation": 7.8
+              },
+              {
+                "metric": "processes",
+                "deviation": 6.91
+              }
+            ],
+            "score": 1.9412
+          },
+          {
+            "t": "2026-12-06 17:23:49.227786+00:00",
+            "cpu": 30.79,
+            "memory": 32.5,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 25.1
+              },
+              {
+                "metric": "cpu",
+                "deviation": 11.36
+              },
+              {
+                "metric": "network",
+                "deviation": 10.35
+              }
+            ],
+            "score": 1.9414
+          },
+          {
+            "t": "2026-12-07 02:53:13.801683+00:00",
+            "cpu": 70.76,
+            "memory": 36.4,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 10.53
+              },
+              {
+                "metric": "cpu",
+                "deviation": 10.26
+              },
+              {
+                "metric": "network",
+                "deviation": 4.1
+              }
+            ],
+            "score": 1.9412
+          }
+        ]
+      }
+    },
+    "zscore": {
+      "global": {
+        "model": "zscore:20261206165854",
+        "alarms": 13,
+        "alarms_after_warmup": 13,
+        "alarms_per_hour": 14.33,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 4.1104
+          },
+          {
+            "t": "2026-12-06 16:39:22.670342+00:00",
+            "cpu": 24.43,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 4.1082
+          },
+          {
+            "t": "2026-12-06 16:39:57.672374+00:00",
+            "cpu": 18.39,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 3.84
+              }
+            ],
+            "score": 3.844
+          },
+          {
+            "t": "2026-12-06 16:48:12.684605+00:00",
+            "cpu": 25.12,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.26
+              }
+            ],
+            "score": 5.2637
+          },
+          {
+            "t": "2026-12-06 17:02:12.685588+00:00",
+            "cpu": 13.33,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 6.1
+              }
+            ],
+            "score": 6.1033
+          },
+          {
+            "t": "2026-12-06 17:05:07.705219+00:00",
+            "cpu": 19.08,
+            "memory": 54.8,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 9.47
+              }
+            ],
+            "score": 9.4675
+          },
+          {
+            "t": "2026-12-06 17:13:17.679890+00:00",
+            "cpu": 17.83,
+            "memory": 54.0,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.79
+              }
+            ],
+            "score": 7.7934
+          },
+          {
+            "t": "2026-12-06 17:14:17.685070+00:00",
+            "cpu": 13.75,
+            "memory": 53.8,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.77
+              }
+            ],
+            "score": 4.769
+          },
+          {
+            "t": "2026-12-06 17:20:22.749148+00:00",
+            "cpu": 33.33,
+            "memory": 54.4,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 7.72
+              }
+            ],
+            "score": 7.7227
+          },
+          {
+            "t": "2026-12-06 17:22:42.793410+00:00",
+            "cpu": 67.37,
+            "memory": 41.7,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 9.84
+              }
+            ],
+            "score": 9.837
+          },
+          {
+            "t": "2026-12-07 02:53:04.045787+00:00",
+            "cpu": 41.9,
+            "memory": 35.5,
+            "contributors": [
+              {
+                "metric": "telemetry_gap",
+                "deviation": 19.0
+              },
+              {
+                "metric": "memory",
+                "deviation": 3.33
+              }
+            ],
+            "score": 19.0
+          },
+          {
+            "t": "2026-12-07 02:53:33.685541+00:00",
+            "cpu": 85.65,
+            "memory": 36.4,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 3.78
+              }
+            ],
+            "score": 3.779
+          },
+          {
+            "t": "2026-12-07 02:54:13.654235+00:00",
+            "cpu": 55.93,
+            "memory": 38.6,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.77
+              }
+            ],
+            "score": 4.7678
+          }
+        ]
+      },
+      "baseline": {
+        "model": "zscore:20261206165854",
+        "alarms": 6,
+        "alarms_after_warmup": 2,
+        "alarms_per_hour": 4.91,
+        "episodes": [
+          {
+            "t": "2026-12-06 16:35:22.676770+00:00",
+            "cpu": 22.47,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 4.1104
+          },
+          {
+            "t": "2026-12-06 16:39:22.670342+00:00",
+            "cpu": 24.43,
+            "memory": 55.1,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 4.11
+              }
+            ],
+            "score": 4.1082
+          },
+          {
+            "t": "2026-12-06 16:39:57.672374+00:00",
+            "cpu": 18.39,
+            "memory": 54.2,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 3.84
+              }
+            ],
+            "score": 3.844
+          },
+          {
+            "t": "2026-12-06 16:48:12.684605+00:00",
+            "cpu": 25.12,
+            "memory": 54.3,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 5.26
+              }
+            ],
+            "score": 5.2637
+          },
+          {
+            "t": "2026-12-06 17:05:07.705219+00:00",
+            "cpu": 19.08,
+            "memory": 54.8,
+            "contributors": [
+              {
+                "metric": "network",
+                "deviation": 9.47
+              }
+            ],
+            "score": 9.4675
+          },
+          {
+            "t": "2026-12-06 17:22:42.793410+00:00",
+            "cpu": 67.37,
+            "memory": 41.7,
+            "contributors": [
+              {
+                "metric": "memory",
+                "deviation": 9.84
+              }
+            ],
+            "score": 9.837
+          }
+        ]
+      }
+    }
+  }
+}

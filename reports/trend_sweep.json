@@ -1,0 +1,58 @@
+[
+  {
+    "window_samples": 24,
+    "window_minutes": 2.0,
+    "leak_delays_s": [
+      65,
+      35,
+      70,
+      45,
+      55
+    ],
+    "leak_detected": "5/5",
+    "leak_mean_delay_s": 54,
+    "leak_max_delay_s": 70,
+    "synthetic_trend_false_alarms": 0,
+    "synthetic_server_hours": 27.8,
+    "real_trend_alarms": 1,
+    "real_trend_alarm_times": [
+      "2026-12-07 02:53:53.732067+00:00"
+    ]
+  },
+  {
+    "window_samples": 36,
+    "window_minutes": 3.0,
+    "leak_delays_s": [
+      65,
+      35,
+      90,
+      45,
+      55
+    ],
+    "leak_detected": "5/5",
+    "leak_mean_delay_s": 58,
+    "leak_max_delay_s": 90,
+    "synthetic_trend_false_alarms": 0,
+    "synthetic_server_hours": 27.8,
+    "real_trend_alarms": 0,
+    "real_trend_alarm_times": []
+  },
+  {
+    "window_samples": 60,
+    "window_minutes": 5.0,
+    "leak_delays_s": [
+      65,
+      35,
+      150,
+      45,
+      55
+    ],
+    "leak_detected": "5/5",
+    "leak_mean_delay_s": 70,
+    "leak_max_delay_s": 150,
+    "synthetic_trend_false_alarms": 0,
+    "synthetic_server_hours": 27.8,
+    "real_trend_alarms": 0,
+    "real_trend_alarm_times": []
+  }
+]

@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opsmind-config
+  namespace: opsmind
+data:
+  OPSMIND_ENV: "production"
+  OPSMIND_REDIS_URL: "redis://redis:6379/0"
+  OPSMIND_QDRANT_URL: "http://qdrant:6333"
+  OPSMIND_CORS_ORIGINS: '["https://opsmind.example.com"]'
+  OPSMIND_RUN_WORKERS_INPROCESS: "false"
+  OPSMIND_EMBEDDING_BACKEND: "sentence-transformers"
+  OPSMIND_LLM_PROVIDER: "ollama"
+  OPSMIND_LLM_MODEL: "llama3.2:3b"
+  OPSMIND_LLM_BASE_URL: "http://ollama:11434"
+---
+# Example secret template — replace placeholder values before applying (never commit real secrets).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opsmind-secrets
+  namespace: opsmind
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "REPLACE_WITH_STRONG_PASSWORD"
+  OPSMIND_DATABASE_URL: "postgresql+asyncpg://opsmind:REPLACE_WITH_STRONG_PASSWORD@postgres:5432/opsmind"
+  OPSMIND_JWT_SECRET: "REPLACE_WITH_64_CHAR_RANDOM_HEX"
+  OPSMIND_AGENT_ENROLLMENT_KEY: "REPLACE_WITH_ENROLLMENT_KEY"
