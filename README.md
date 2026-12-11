@@ -1,268 +1,289 @@
-# OpsMind — AI-Powered Infrastructure Monitoring, Anomaly Detection & Root Cause Analysis Platform
+<h1 align="center">OpsMind</h1>
+<p align="center"><strong>AI-Powered Infrastructure Intelligence Platform</strong></p>
+<p align="center">Collect host telemetry, detect anomalies, and investigate incidents with cited evidence.</p>
 
-OpsMind is a production-oriented, full-stack AIOps platform that unifies OS-level telemetry collection, asynchronous ingestion, machine-learning anomaly detection, hybrid Retrieval-Augmented Generation (RAG), evidence-grounded AI diagnosis, and real-time visualization.
+<p align="center">
+  <a href="reports/OPSMIND_V4_FINAL_REPORT.md"><img alt="Project milestone V4" src="https://img.shields.io/badge/milestone-V4-475569"></a>
+  <a href="https://github.com/avaiyadharm/opsmind/actions/workflows/ci.yml"><img alt="CI on main" src="https://github.com/avaiyadharm/opsmind/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="Makefile"><img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776AB"></a>
+  <a href="frontend/package.json"><img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-111827"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-475569"></a>
+</p>
 
-> **Advisory AI Principle:** AI-generated diagnoses and recommendations are presented strictly as *hypotheses* backed by verifiable evidence IDs (`M1`, `P1`, `L1`, `D1`), never as confirmed root causes, and never execute automated remediation commands.
+<p align="center">
+  <a href="#application-showcase">Showcase</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#docker-compose">Docker</a> ·
+  <a href="#benchmarks-and-evaluation">Evaluation</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
----
+When a service slows down, the clues are often split across host metrics, process snapshots, logs, dependency maps, and past incident reports. OpsMind brings that evidence into one investigation workflow. Host agents stream telemetry to FastAPI, workers analyze it asynchronously, and the dashboard connects detected anomalies with the observations and runbooks an operator can use to investigate.
 
-## Problem Statement & Objectives
+**OpsMind V4 is a production-oriented engineering project.** AI diagnoses present cited hypotheses for operator review. The system uses read-only diagnostic tools and leaves remediation to the operator.
 
-When production infrastructure degrades, engineers must correlate CPU/memory/disk/network metrics, process snapshots, application logs, service dependency topologies, historical incidents, and runbooks across fragmented tools.
+## Application showcase
 
-OpsMind solves this by combining:
-1. **Cross-platform OS Monitoring Agents (`agent/`)** with Linux `/proc` parsing, `psutil` portability, bounded producer-consumer queues, and SQLite offline buffering.
-2. **Asynchronous Ingestion & Worker Pipeline (`backend/`)** separating low-latency telemetry ingestion from stateful ML analysis and horizontally scalable AI diagnosis.
-3. **Trained Machine Learning Anomaly Engine (`ml_engine/`)** comparing statistical Z-score baselines, Isolation Forest, One-Class SVM, and PyTorch Autoencoders without temporal leakage.
-4. **Hybrid RAG & Verification Engine (`rag_engine/`, `ai_engine/`)** combining dense Qdrant cosine search, sparse BM25 keyword retrieval, Reciprocal Rank Fusion (RRF), optional cross-encoder reranking, bounded topological workflows, prompt-injection sanitization, and claim verification.
-5. **Enterprise SaaS Dashboard (`frontend/`)** built with Next.js 15 App Router, Tailwind CSS, Recharts, React Flow, and authenticated WebSockets (dark and light themes).
+![OpsMind V4 dark infrastructure overview showing fleet utilization, recent incidents, and four simulated hosts](docs/screenshots/v4/01-overview-dark.png)
 
----
+The screenshots show the running V4 application with simulated telemetry and seeded incidents. The demo uses deterministic diagnosis.
 
-## System Architecture
+<details>
+<summary>View the other seven V4 screens</summary>
+
+| Light theme | Server metrics and processes |
+| --- | --- |
+| ![Infrastructure overview in light mode](docs/screenshots/v4/02-overview-light.png) | ![Server detail with CPU, memory, network, and process data](docs/screenshots/v4/03-server-detail.png) |
+
+| Incident diagnosis | AI assistant |
+| --- | --- |
+| ![Incident diagnosis with evidence references, timeline, and investigation steps](docs/screenshots/v4/04-incident-diagnosis.png) | ![AI assistant with retrieved telemetry and runbook citations](docs/screenshots/v4/05-ai-assistant.png) |
+
+| Service dependency map | ML analytics |
+| --- | --- |
+| ![Service dependency graph with affected nodes highlighted](docs/screenshots/v4/06-service-map.png) | ![ML analytics showing model comparisons and confusion matrices](docs/screenshots/v4/07-ml-analytics.png) |
+
+![Organization settings showing durable job queue counters and an audit log](docs/screenshots/v4/08-analysis-queue.png)
+
+</details>
+
+## V4 engineering highlights
+
+| Result | Evidence and scope |
+| --- | --- |
+| Durable analysis, diagnosis, and document indexing | Transactional outboxes preserve pending work across broker publication failures. ML workers restore detector checkpoints, and organization admins can replay failed AI jobs. [Delivery sequence](ARCHITECTURE.md#v2-analysis-delivery) · [V4 AI outbox](ARCHITECTURE.md#v4-automatic-ai-delivery) · [Replay API](backend/app/api/routes/admin.py) |
+| 49.8% lower top-K selection latency | Median **1.341 ms → 0.673 ms** for ranking CPU and memory on **4,000 prebuilt process rows**, selecting 10 per metric. This microbenchmark excludes collection, serialization, and transport. [Baseline](reports/v4_baseline/os_agent_metrics.json) · [V4 measurement](reports/v4_final/os_agent_metrics.json) |
+| 102 → 8 Python dependency advisory entries | Comparison of the V3 and V4 dependency scans. Eight entries across Starlette and pytest remain under time-limited exceptions. The scan counts flagged package versions and does not establish exploitability. [V3 inventory](reports/v3_final/python_dependency_audit.json) · [V4 inventory](reports/v4_final/dependency_audit.json) |
+| 158 Python tests passed, 6 skipped, 82% aggregate statement coverage | The recorded local PostgreSQL/Redis run passed **46 tests** on migration **0009**, before the late-delivery regression test was added. All **7 Chromium journeys** passed with simulated telemetry. All **6 hosted jobs** passed for the recorded V4 code commit. [Test record](reports/v4_final/test_results.json) · [Hosted verification](https://github.com/avaiyadharm/opsmind/actions/runs/48721575117) |
+
+## Features
+
+| Subsystem | What OpsMind implements |
+| --- | --- |
+| OS monitoring | Linux `/proc` collectors with portable `psutil` metrics for Linux and macOS. Concurrent collectors sample CPU, memory, disk, network, and processes. The agent reads configured logs and batches delivery with bounded queues, retry backoff, and a SQLite offline buffer. [Agent implementation](agent/) |
+| Anomaly detection | Isolation Forest is the default detector. The engine tracks per-host calibration, rolling features, timestamp-aware memory and disk trends, and persistent detector state. Statistical baselines and One-Class SVM are available for comparison. [Online detector](ml_engine/online.py) · [Trend detector](ml_engine/trend.py) · [Checkpoint format](ml_engine/checkpoint.py) |
+| Deep-learning experiments | The training harness evaluates a PyTorch autoencoder for anomaly detection and an LSTM for CPU and memory forecasting. The V4 forecast comparison favored persistence for CPU and a moving average for memory. [Anomaly comparison](reports/v4_final/synthetic_anomaly_comparison.json) · [Forecast comparison](reports/v4_final/lstm_forecast_comparison.json) |
+| Hybrid RAG | BM25 keyword search and Qdrant vector search combine through Reciprocal Rank Fusion. MiniLM embeddings and adaptive cross-encoder reranking are optional. Retrieved chunks carry document, section, and page provenance where available. [Retrieval pipeline](rag_engine/pipeline.py) |
+| Generative AI | Ollama, OpenAI-compatible, and Anthropic providers sit behind one interface. Diagnosis checks evidence references, distinguishes historical incidents from current observations, and falls back to deterministic rules if generation fails validation or is unavailable. [Diagnosis engine](ai_engine/diagnosis.py) · [Provider factory](ai_engine/providers/factory.py) |
+| Distributed processing | Redis priority scheduling, leases, retries, dead-letter handling, transactional outboxes, and persistent detector checkpoints support worker recovery. Tenant-scoped AI replay creates a new delivery identity and records the action. [Worker implementation](backend/app/workers/) · [Reliability design](docs/DISTRIBUTED_SYSTEMS.md) |
+| Operator dashboard | Authenticated WebSockets update fleet and incident views. Operators can inspect server metrics, logs, service dependency graphs, diagnoses, and knowledge documents. Administrators can review queues and retry failed AI jobs. [Frontend](frontend/app/) |
+| Security controls | JWT access tokens, role-based permissions, organization-scoped access, agent credentials, and log redaction protect telemetry. AI tools are read-only. [Security design](docs/SECURITY.md) |
+
+## Architecture
+
+The FastAPI application and separate worker processes share PostgreSQL for application state. Each relevant state change and its corresponding outbox intent commit together. Dispatchers relay those committed intents to Redis.
 
 ```mermaid
 flowchart LR
-    Agent["OS Agents (Linux /proc & macOS)<br/>ThreadPool + SQLite Outbox"] -- "HTTPS / JSON" --> API["FastAPI Ingestion & Control Plane"]
-    API --> DB[("PostgreSQL / SQLite")]
-    API --> Redis[("Redis Priority ZSET Queue & Pub/Sub")]
-    Redis --> MLW["ML Worker<br/>(Isolation Forest / AE / Alert Rules)"]
-    MLW --> DB
-    MLW -- "incident.created" --> Redis
-    Redis --> AIW["AI Worker<br/>(Hybrid RAG + Bounded Workflow)"]
-    AIW --> Qdrant[("Qdrant Vector DB")]
-    AIW --> LLM["Ollama / Hosted LLM / Deterministic Rules"]
-    API <-- "REST + Authenticated WebSockets" --> UI["Next.js 15 Dashboard"]
+    Host["Linux and macOS agents"] --> Buffer[("SQLite agent outbox")]
+    Buffer -->|HTTPS telemetry batches| API["FastAPI ingestion and control API"]
+    UI["Next.js dashboard"] <-->|REST and authenticated WebSockets| API
+
+    subgraph Storage["PostgreSQL"]
+        Records[("Telemetry, incidents, documents, and diagnoses")]
+        Analysis[("Analysis outbox")]
+        AI[("AI outbox")]
+        Checkpoints[("Detector checkpoints")]
+    end
+
+    API -->|"One ingest transaction"| Records
+    API -->|"Same transaction"| Analysis
+    API -->|"Document state and intent commit together"| AI
+    Analysis --> Dispatcher["Outbox dispatchers"]
+    AI --> Dispatcher
+    Dispatcher --> Redis[("Redis task queues")]
+    Redis --> ML["ML worker"]
+    Redis --> Diagnosis["AI diagnosis worker"]
+    Redis --> Index["Knowledge indexing worker"]
+    ML -->|"Incident and diagnosis intent commit together"| AI
+    ML <-->|Restore and persist| Checkpoints
+    ML -->|"Persist scores and incidents"| Records
+    Diagnosis -->|"Persist report"| Records
+    Index -->|"Persist document status"| Records
+    Index --> Embeddings["Embedding models"]
+    Embeddings --> Vectors[("Qdrant")]
+    Diagnosis <-->|Retrieve evidence| Vectors
+    Diagnosis <-->|Structured generation| Provider["LLM providers or deterministic rules"]
+    Diagnosis <-->|Check evidence references| Verify["Evidence verification"]
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for data-flow sequence diagrams, database ER diagram, incident lifecycle, and security boundaries.
+Delivery is **at least once**. A relay can publish a job again after a publication or receipt failure. Workers use durable job identities and database completion markers to make database effects idempotent. Qdrant writes have a separate transaction boundary. A retried index job rebuilds the affected document's vectors. [Detailed sequences and failure handling](ARCHITECTURE.md) · [V4 trade-offs](docs/V4_ARCHITECTURAL_DECISIONS.md)
 
----
+## Computer science fundamentals
 
-## Application Screenshots
+| Domain | Implementation |
+| --- | --- |
+| Operating systems | Threaded collectors read procfs and portable counters. A bounded producer-consumer queue decouples sampling from network I/O. [Agent monitor](agent/monitor.py) · [OS guide](docs/OS_CONCEPTS.md) |
+| Object-oriented design | Collector factories, interchangeable anomaly strategies, repositories, and provider adapters isolate platform and dependency choices. [Design patterns](docs/OOP_PATTERNS.md) |
+| Data structures and algorithms | Two bounded heaps select the top CPU and memory processes in **O(n log k)** time for small top-k requests. Fixed-size circular buffers retain recent samples for sliding-window statistics. An LRU cache bounds rate-limiter state, and local aging priority queues use heaps for scheduling. [Top-K collector](agent/collectors/process.py) · [Rolling windows](ml_engine/features/windows.py) · [Queues and caches](backend/app/core/structures.py) |
+| Graph algorithms | Reverse-edge BFS estimates incident impact. DFS checks dependency cycles, and topological sorting orders service and diagnostic workflows. [Dependency graph](backend/app/core/structures.py) · [Diagnostic workflow](ai_engine/agents/workflow.py) |
+| Databases | PostgreSQL transaction boundaries bind business effects to durable jobs. Unique event IDs deduplicate telemetry, and server/time indexes support historical lookups. [Database design and ER diagram](docs/DATABASE.md) |
+| Networks and distributed systems | Authenticated HTTP batches, WebSocket subscriptions, and Redis-backed worker scheduling separate collection, presentation, and analysis. Job leases, retry backoff, and checkpoint restoration handle interrupted work. [Agent transport](agent/transport/) · [WebSocket routes](backend/app/websocket/routes.py) · [Distributed systems](docs/DISTRIBUTED_SYSTEMS.md) |
+| ML and deep learning | Chronological splits preserve evaluation order. The project compares statistical baselines, Isolation Forest, One-Class SVM, and autoencoder reconstruction error, and tests LSTM forecasts against simple baselines. [Evaluation methodology](docs/ML_EVALUATION.md) |
+| RAG and generative AI | BM25 and dense candidates are ranked with Reciprocal Rank Fusion. A bounded workflow gathers evidence, generates a structured response, and checks the cited evidence IDs. [Rank fusion](rag_engine/retrieval/fusion.py) · [Claim checks](ai_engine/claims.py) |
+| Software engineering and DevOps | Regression tests exercise delivery failures and tenant boundaries. CI builds the frontend, verifies the Compose stack, and runs browser scenarios without paid credentials. [Test workflow](.github/workflows/ci.yml) · [Compose smoke test](scripts/test_compose.sh) |
 
-> Captured directly from the running OpsMind application (`admin@opsmind.local`, simulated telemetry clearly badged `SIMULATED`).
-
-| Infrastructure Overview (Dark Mode) | Infrastructure Overview (Light Mode) |
-|---|---|
-| ![Overview Dark](docs/screenshots/v4/01-overview-dark.png) | ![Overview Light](docs/screenshots/v4/02-overview-light.png) |
-
-| Incident AI Diagnosis & Evidence | Server Telemetry & Processes |
-|---|---|
-| ![Incident Diagnosis](docs/screenshots/v4/04-incident-diagnosis.png) | ![Server Detail](docs/screenshots/v4/03-server-detail.png) |
-
-| Evidence-Backed AI Assistant | Service Dependency Map |
-|---|---|
-| ![AI Assistant](docs/screenshots/v4/05-ai-assistant.png) | ![Service Map](docs/screenshots/v4/06-service-map.png) |
-
-| ML Analytics & Model Comparison |
-|---|
-| ![ML Analytics](docs/screenshots/v4/07-ml-analytics.png) |
-
-![Organization job queue with simulated demo data](docs/screenshots/v4/08-analysis-queue.png)
-
----
-
-## Technology Stack
+## Technology stack
 
 | Layer | Technologies |
-|---|---|
-| **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Radix UI primitives, Recharts, React Flow (`@xyflow/react`), TanStack Query, Zustand, Framer Motion, Playwright |
-| **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2 (async), Alembic, HTTPX, WebSockets |
-| **OS Agent** | Python, `psutil`, Linux `/proc` (`procfs.py`), `ThreadPoolExecutor`, `queue.Queue`, SQLite WAL outbox |
-| **ML / Deep Learning** | NumPy, Pandas, Scikit-learn, SciPy, Joblib, PyTorch (Autoencoder & LSTM forecasting evaluation) |
-| **GenAI & RAG** | Qdrant (`qdrant-client`), `rank-bm25`, Sentence Transformers (`all-MiniLM-L6-v2`, `ms-marco-MiniLM-L-6-v2`), Ollama / OpenAI-compatible / Anthropic adapters + deterministic rules fallback |
-| **Infrastructure & CI** | PostgreSQL 16, Redis 7.4, Qdrant v1.12, Docker, Docker Compose, Nginx, Kubernetes manifests, GitHub Actions, Ruff, Mypy, Pytest, Locust |
+| --- | --- |
+| Core agent and API | Python 3.11, psutil, FastAPI, Pydantic, async SQLAlchemy, Alembic, HTTPX |
+| Storage and messaging | PostgreSQL 16, Redis 7.4, Qdrant 1.12, SQLite for local development and the on-host buffer |
+| Frontend | Next.js 15 App Router, React 19, TypeScript, Tailwind CSS, TanStack Query, Recharts, React Flow |
+| Anomaly detection and retrieval | NumPy, pandas, SciPy, scikit-learn, BM25, Qdrant cosine search |
+| Optional AI and research | Sentence Transformers, MiniLM and optional cross-encoder reranking, Ollama or hosted provider adapters, PyTorch autoencoder and LSTM experiments |
+| Quality and deployment | Ruff, Mypy, Pytest, ESLint, Playwright, GitHub Actions, Docker Compose. Optional Nginx and Kubernetes configurations. |
 
----
+## Repository structure
 
-## Quick Start (Local Development)
-
-### 1. Prerequisites
-- Python `3.11+`
-- Node.js `20+` / `22+`
-- Optional: Docker & Docker Compose, Ollama (for local LLM inference)
-
-### 2. Install Dependencies
-```bash
-cp .env.example .env
-make setup
+```text
+agent/           Host collectors, offline buffer, and transport
+backend/         FastAPI routes, database models, migrations, workers, and API tests
+frontend/        Next.js dashboard and Playwright scenarios
+ml_engine/       Features, detectors, forecasting, and evaluation
+rag_engine/      Document processing, retrieval, and relevance evaluation
+ai_engine/       Providers, diagnosis, evidence checks, and workflow
+knowledge_base/ Bundled runbooks and historical examples
+infrastructure/ Container builds, reverse proxy, and Kubernetes manifests
+scripts/         Demo seeding, simulator, benchmarks, and CI helpers
+tests/           Unit, integration, and performance tests
+docs/            Architecture, operational guides, and screenshots
+reports/         Versioned measurements and evaluation artifacts
 ```
-*(To install optional PyTorch + SentenceTransformers for Autoencoder, LSTM, and MiniLM embeddings: `.venv/bin/pip install -r requirements-dl.txt`.)*
 
-### 3. Seed Demo Data & Train ML Models
+## Quick start
+
+Run the setup commands from the repository root. `make setup` invokes **Python 3.11** explicitly. **Node.js 22** is the runtime tested in CI.
+
 ```bash
+git clone https://github.com/avaiyadharm/opsmind.git
+cd opsmind
+python3.11 --version
+node --version
+test -f .env || cp .env.example .env
+make setup
 make train
 make seed
 ```
-Demo login credentials (`admin@opsmind.local`, `operator@opsmind.local`, `viewer@opsmind.local`) and the agent enrollment key are written to `.demo-credentials` (`chmod 600`, git-ignored).
 
-### 4. Start Backend, Frontend, and Simulated Telemetry
+A fresh local checkout uses SQLite and in-process workers. The default diagnosis provider uses deterministic rules. For a lightweight demo, set `OPSMIND_EMBEDDING_BACKEND=hashing` in `.env`.
+
+Start these commands in three terminals, each from the repository root.
+
+| Terminal | Command |
+| --- | --- |
+| Backend and in-process workers | `make dev-backend` |
+| Next.js dashboard | `make dev-frontend` |
+| Simulated agents and historical backfill | `make simulate` |
+
+Open [the dashboard](http://localhost:3000) and sign in as `admin@opsmind.local` with the `admin_password` value from the generated, Git-ignored `.demo-credentials` file. The seed also creates operator and viewer accounts. Open [the API reference](http://localhost:8000/docs) or follow the [demo walkthrough](docs/API_AND_DEMO.md).
+
+To collect real telemetry, run the agent directly on an authorized Linux or macOS host. See the [agent enrollment example](docs/API_AND_DEMO.md#3-reproducible-end-to-end-demo-walkthrough) and [Linux service installer](agent/install.sh).
+
+## Docker Compose
+
+From the repository root, prepare `.env` if needed. Set `POSTGRES_PASSWORD` to a random URL-safe value and `OPSMIND_JWT_SECRET` to a separate random secret, for example with `python3.11 -c 'import secrets; print(secrets.token_urlsafe(48))'`. Keep both values local.
+
 ```bash
-# Terminal 1 — FastAPI backend + in-process workers
-make dev-backend
-
-# Terminal 2 — Next.js dashboard
-make dev-frontend
-
-# Terminal 3 — Simulated telemetry (4 servers + 6 anomaly scenarios)
-make simulate
+test -f .env || cp .env.example .env
+# After setting POSTGRES_PASSWORD and OPSMIND_JWT_SECRET:
+docker compose up -d --build --wait --wait-timeout 150
+docker compose ps
+curl -fsS http://localhost:8000/ready
 ```
-Open `http://localhost:3000`.
 
-### 5. Run the Real OS Monitoring Agent (Host)
-Run the agent directly on an authorized Linux or macOS host (never inside an isolated container when host `/proc` metrics are desired):
-```bash
-export OPSMIND_AGENT_BACKEND_URL=http://localhost:8000
-export OPSMIND_AGENT_ENROLLMENT_KEY="<enrollment_key_from_.demo-credentials>"
-.venv/bin/python -m agent.main            # or: python -m agent.main --once  (print one snapshot, no network)
-```
-On Linux, `sudo ./agent/install.sh <backend_url> <enrollment_key>` installs it as an unprivileged, resource-limited systemd service.
-
----
-
-## Docker Compose Deployment
+Compose starts PostgreSQL, Redis, Qdrant, FastAPI, separate ML and AI workers, and Next.js. The API applies migrations at startup and trains an initial synthetic model when the model volume is empty. For the demo, seed the stack and copy the credentials to the host.
 
 ```bash
-cp .env.example .env
-# Set POSTGRES_PASSWORD and OPSMIND_JWT_SECRET in .env
-docker compose up -d --build
-# Seed the demo org; credentials go to the container's data volume, then copy them out (git-ignored name)
 docker compose exec -e OPSMIND_DEMO_CREDENTIALS_FILE=/app/data/demo-credentials backend python scripts/seed.py
 docker compose cp backend:/app/data/demo-credentials ./.demo-credentials
-python scripts/simulate.py --backfill 15      # replays the demo scenarios through the real pipeline
+chmod 600 .demo-credentials
+# Use the host environment from Quick start, or run make setup first.
+make simulate
 ```
 
-**Operational settings** (environment variables, see `.env.example`):
-- `OPSMIND_NOTIFY_WEBHOOK_URL`, `OPSMIND_NOTIFY_MIN_SEVERITY` (default `high`), `OPSMIND_NOTIFY_WEBHOOK_SECRET` —
-  POST new/escalated incidents to a webhook, HMAC-SHA256 signed in `X-OpsMind-Signature`.
-- `OPSMIND_ANALYSIS_SHARDS=N` — shard anomaly analysis by server; run `ml-worker` with `--shard 0 … N-1`.
-- `OPSMIND_HOST_CALIBRATION_SAMPLES` (default 360 = 30 min) — warm-up before each server gets its own anomaly threshold.
-- `OPSMIND_TREND_DETECTION` (default `true`) — slope-based detector for slow memory/disk growth.
-- `OPSMIND_LLM_PROVIDER=ollama` + `docker compose --profile llm up -d ollama` + `docker compose exec ollama ollama pull qwen2.5:1.5b`
-  — optional local LLM; set `OPSMIND_LLM_NUM_THREADS` to the CPUs Ollama may use. Containers reach it via
-  `COMPOSE_LLM_BASE_URL` (default `http://ollama:11434`), not the host-side `OPSMIND_LLM_BASE_URL`.
+Use [the dashboard](http://localhost:3000) and the generated demo credentials to sign in. Stop the simulator with Ctrl+C and run `docker compose down` to stop the stack while retaining named volumes.
 
-The backend trains an Isolation Forest on first start (6,000 synthetic steps; the slim image has no PyTorch, so the autoencoder is not trained there). The ML Analytics page therefore shows the container's own measured evaluation, which differs from the 8,000-step host report below.
+| Mode | Configuration |
+| --- | --- |
+| Lightweight | Set `OPSMIND_EMBEDDING_BACKEND=hashing` and `OPSMIND_LLM_PROVIDER=deterministic` for CPU-light retrieval and rules-based diagnosis. |
+| Semantic retrieval | Set `WITH_DL=true` and `OPSMIND_EMBEDDING_BACKEND=sentence-transformers` in `.env`, then rebuild with `docker compose up -d --build`. This installs optional dependencies and requires MiniLM weights at first use or an available model cache. Host development uses `make setup-dl`. |
+| Optional local LLM | Set `OPSMIND_LLM_PROVIDER=ollama` and choose `OPSMIND_LLM_MODEL`, then use `docker compose --profile llm up -d`. Pull the chosen model explicitly, for example `docker compose exec ollama ollama pull qwen2.5:1.5b`. Containers connect through `COMPOSE_LLM_BASE_URL` (default `http://ollama:11434`). |
 
-Services defined in [`docker-compose.yml`](docker-compose.yml): `postgres`, `redis`, `qdrant`, `backend`, `ml-worker` (`--concurrency 1`), `ai-worker` (scalable), `frontend`, and optional `ollama` (`--profile llm`). Optional Nginx reverse proxy and Kubernetes manifests live in [`infrastructure/nginx/nginx.conf`](infrastructure/nginx/nginx.conf) and [`infrastructure/kubernetes/`](infrastructure/kubernetes/README.md).
+See [environment settings](.env.example), the [deployment guide](docs/V2_DEPLOYMENT.md), and the [Compose verification script](scripts/test_compose.sh).
 
----
+## Benchmarks and evaluation
 
-## Testing & Quality Checks
+### Operational benchmarks
+
+| Experiment | Measured result |
+| --- | --- |
+| **V4 PostgreSQL burst** | **4.90 s p95**, **0 reported request errors**, 100 simulated agents and 300 requests across three bursts. The loopback workload ran with workers disabled on a resource-contended development machine and missed the 200 ms target. [Raw measurement](reports/v4_final/system_metrics.json) · [Method and limits](docs/V4_PERFORMANCE_AND_CAPACITY.md) |
+| **V4 top-K microbenchmark** | **1.341 ms → 0.673 ms median** on 4,000 identical prebuilt process rows, 49.8% lower selection latency. [Benchmark script](scripts/benchmark_process_selection.py) · [Measured result](reports/v4_final/os_agent_metrics.json) |
+| **Historical V1 Compose load** | **27.5 ms API p95 at 100 agents** and **32.5 ms at 200 agents** during 180-second simulator runs. Historical WebSocket fan-out reached **500 clients** with **161 ms p95** delivery latency. [V1 benchmark methods and results](docs/BENCHMARKS.md) |
+| **Historical V1 agent and inference** | **1.5–1.9% of one CPU core**, **39 MiB RSS**, and **5 ms p50** online ML inference on the recorded development machine. [V1 benchmark methods and results](docs/BENCHMARKS.md) |
+
+The V1 simulator ran a sustained workload against Compose. The V4 burst sent 100 concurrent requests each round against loopback PostgreSQL with workers disabled. The workload, concurrency pattern, and resource conditions differ, so these results cannot isolate a version-to-version latency change.
+
+### Anomaly detection and forecasting
+
+| Evaluation | What the results show |
+| --- | --- |
+| **Historical synthetic** | Offline F1 was **0.7713** for Isolation Forest, **0.9165** for One-Class SVM, **0.8848** for the autoencoder, and **0.4475** for z-score on the historical split. [Historical detector comparison](reports/detector_comparison.md) |
+| **V4 synthetic** | On a different two-server split with 1,200 test rows, z-score led at **0.7048 F1**. The autoencoder had **100% precision** but **14.29% recall**, flagging 11 of 77 positive samples. The candidates also had different training supervision, which limits the comparison. [V4 detector comparison](reports/v4_final/synthetic_anomaly_comparison.json) |
+| **V4 public data** | On three NAB CPU series, causal Isolation Forest recalled **2.99%** of labeled points on one EC2 series and detected the ASG case **18 h 40 min** into its labeled window. One EC2 test split contained no positive cases. The pilot showed poor point recall and insufficient evidence for detector promotion. [NAB comparison](reports/v4_final/nab_detector_comparison.json) |
+| **Historical real telemetry** | In **653 unlabeled readings** from one development Mac, per-host calibration reduced Isolation Forest alerts from **20.94 to 4.91 per hour**. Alert frequency on a short recording does not establish accuracy. [Real telemetry replay](reports/real_telemetry_evaluation.md) |
+| **V4 forecasting** | For a six-sample horizon, CPU persistence achieved **3.328 MAE** versus **3.8905** for LSTM. The memory moving average achieved **0.5238 MAE** versus **0.5529** for LSTM. The simplest baselines performed better on the corresponding held-out traces. [Forecast measurements](reports/v4_final/lstm_forecast_comparison.json) |
+
+Isolation Forest remains the online default. The synthetic and public-data pilots use different data and cannot establish generalization across hosts. Independent labels and longer traces are needed before changing that default.
+
+### Retrieval and diagnostic accuracy
+
+- **V4 retrieval.** Hybrid MiniLM achieved **100% Recall@5**, **0.9833 MRR**, and **20.99 ms median search latency** on 30 project-authored questions over 50 chunks. Reranking raised MRR to **1.0** at about **1.48 s median**. Recall measures whether labeled documents appeared in the retrieved set. Answer accuracy needs separate validation. The evaluation harness accepts external relevance judgments indexed by corpus-relative document paths. [Measured retrieval](reports/v4_final/rag_evaluation_minilm.json) · [Evaluation harness](rag_engine/evaluation/evaluate.py)
+- **Historical diagnosis.** The reported **40%** top-1 score mixed two output sources. Qwen-generated reports scored **25% (3/12)** and deterministic fallbacks scored **3/3**. These counts were recomputed from saved historical cases. [V4 diagnosis analysis](reports/OPSMIND_V4_FINAL_REPORT.md) · [Historical cases](reports/diagnosis_evaluation_llm.json)
+
+## Testing and CI/CD
+
+Run these commands from the repository root after `make setup`.
 
 ```bash
-# Python lint (ruff), static types (mypy), and unit/integration/e2e tests with coverage
-make lint
-make typecheck
-make test-cov
-
-# Frontend production build + Playwright E2E (requires running backend + frontend + seeded DB)
-cd frontend && npm run build
-make test-e2e
+make lint typecheck test-cov
+npm --prefix frontend run lint
+npm --prefix frontend run format:check
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+(cd frontend && npx playwright install chromium)
+PYTHON="$PWD/.venv/bin/python" bash scripts/ci_e2e.sh
 ```
 
-**Verified Test Results:**
-- **Ruff (`ruff check .`)**: 0 errors
-- **Mypy (`mypy`)**: 0 errors across 144 source files
-- **Pytest (`pytest -q -p no:logging --cov`)**: **135 passed**, **84 % total statement coverage** (knowledge 97 %, analysis 96 %, ingestion 95 %, queue 93 %, incidents 90 %, diagnosis 90–96 %, auth 87 %)
-- **Same suite on PostgreSQL + Redis** (`OPSMIND_TEST_DATABASE_URL=… OPSMIND_TEST_REDIS_URL=… pytest backend/tests tests/integration`): 33/33 pass, including migration 0003, real-Redis queue, crash-recovery and cross-process WebSocket tests
-- **Frontend (`npm run lint && npm run typecheck && npm run build`)**: 0 warnings/errors, all 19 Next.js routes built
-- **Playwright E2E**: **6/6 passed**, also from a completely fresh isolated stack via `scripts/ci_e2e.sh` (the CI `e2e` job)
-- **CI/infra validation**: workflow passes `actionlint`; Kubernetes manifests 16/16 valid (`kubeconform -strict`)
-- **Docker Compose**: all 7 services healthy; migrations apply on PostgreSQL 16; seed + scenario replay produce the expected incidents and diagnoses via the separate ML/AI workers
-- **Real agent → PostgreSQL**: the agent on this Mac reported 653 real samples into the Compose stack, surviving two backend restarts and a Docker Desktop crash via its SQLite buffer; the Linux `/proc` + `/sys` path was verified in a Linux container
+The browser script boots a fresh local stack, seeds the demo, and sends simulated telemetry through the live API. The PostgreSQL/Redis CI job separately applies Alembic migrations and runs backend and integration tests against real services. The Compose job verifies the health of the container stack and the frontend API proxy. The Python dependency gate blocks newly reported or expired findings and uploads the scan inventory. [Exact workflow](.github/workflows/ci.yml) · [Verification record](reports/v4_final/test_results.json)
 
----
+The latest checked `main` run passed all six jobs at commit `2839aa0`. The numerical test results above refer to the recorded V4 local runs and the hosted verification of code commit `278fb7a`. The header badge tracks subsequent runs. [Latest checked main run](https://github.com/avaiyadharm/opsmind/actions/runs/48724321463) · [Recorded V4 code run](https://github.com/avaiyadharm/opsmind/actions/runs/48721575117)
 
-## Measured Benchmark & Evaluation Results
+## Security and limitations
 
-All results below were measured locally on `macOS-26.6.2-x86_64` (16 logical / 8 physical cores, 64 GB RAM, Python 3.11.15). Synthetic data does not represent production performance.
+- **Access and input handling.** OpsMind uses JWT authentication, role-based authorization, tenant-scoped queries, and credential redaction for logs. AI tools are read-only and treat retrieved content as untrusted data. The Python audit has eight documented exceptions for Starlette and pytest, with review due January 11, 2027. [Security design](docs/SECURITY.md) · [Exception policy](reports/v4_final/python_audit_exceptions.json)
+- **Accuracy and scale.** Independent ML labels and real telemetry coverage are limited. The RAG corpus is small, historical Qwen diagnosis accuracy was low, and V4 capacity with active workers remains unverified at large scale. [Evaluation and benchmark limits](reports/OPSMIND_V4_FINAL_REPORT.md)
+- **Storage and deployment.** AI provider and vector operations can extend database transactions. Full PostgreSQL–Qdrant reconciliation is pending. The 16 Kubernetes resources rendered locally, with live cluster deployment and validation still pending. [Architecture decisions](docs/V4_ARCHITECTURAL_DECISIONS.md) · [Completion matrix](docs/V4_COMPLETION_MATRIX.md)
 
-### Operational Benchmarks ([docs/BENCHMARKS.md](docs/BENCHMARKS.md))
-| Metric | Target | Measured | Status |
-|---|---|---|---|
-| Agent CPU overhead (5 s interval) | < 2.0% | **1.5–1.9 %** of one core, 39 MiB RSS | PASS |
-| Metrics API p95 (Compose) | < 200 ms | **27.5 ms @ 100 agents, 32.5 ms @ 200 agents**; Locust 100 users: 35 ms; 0 errors | PASS |
-| Simulated agents supported | ≥ 100 | **200 agents**, 7,199 events / 180 s | PASS |
-| Anomaly detection delay | < 30 s | abrupt anomalies **5–10 s**; slow memory leaks **58 s mean / 90 s worst** with the trend detector (was 110 / 350 s) | PARTIAL |
-| RAG Recall@5 (MiniLM hybrid) | > 80% | **100 %** (MRR 0.983; 30 self-authored queries) | PASS |
-| Test coverage | > 80% | **84 %** (135 tests; every critical module ≥ 87 %) | PASS |
-| Log search on 300k rows | — | **299 → 17 ms** (count), **287 → 9 ms** (page) with `pg_trgm` | — |
-| WebSocket fan-out | — | **100 % delivery** to 500 clients, p95 161 ms | — |
-| Incident pipeline | — | incident 66 ms after confirming ingest; diagnosis +37 ms | — |
-| Analysis throughput | — | 79–103 events/s per ML shard; **≈1.8× with 2 shards** | — |
-| Online inference | — | **5.0 ms** p50 per sample (was 26 ms) | — |
+## Documentation
 
-### Anomaly detectors — synthetic, scenario and real-data views ([reports/detector_comparison.md](reports/detector_comparison.md))
-| Detector | Offline F1 (synthetic) | Scenarios detected | Memory-leak delay | Real alarms/h, fleet threshold → per-host baseline |
-|---|---|---|---|---|
-| `isolation_forest` (default, unsupervised) | 0.771 | 96 % | 110 s | 20.9 → **4.9** |
-| `one_class_svm` (semi-supervised) | 0.917 | 100 % | 33 s | 46.3 → 7.4 |
-| `autoencoder` (PyTorch, semi-supervised) | 0.885 | 100 % | 27 s | 5.5 → 7.4 |
-| `zscore` (baseline) | 0.448 | 100 % | 27 s | 14.3 → 4.9 |
+| Topic | Guide |
+| --- | --- |
+| Architecture and APIs | [Architecture and sequences](ARCHITECTURE.md) · [API and demo](docs/API_AND_DEMO.md) |
+| Computer science fundamentals | [Operating systems](docs/OS_CONCEPTS.md) · [OOP](docs/OOP_PATTERNS.md) · [Data structures and algorithms](docs/DSA.md) |
+| ML and deep learning | [Evaluation methodology](docs/ML_EVALUATION.md) · [Public dataset protocol](docs/V2_DATASETS.md) |
+| RAG and generative AI | [Retrieval evaluation](docs/RAG_EVALUATION.md) · [Diagnosis evaluation](reports/diagnosis_evaluation_llm.md) |
+| Distributed systems | [Delivery guarantees and scaling](docs/DISTRIBUTED_SYSTEMS.md) · [V4 architecture decisions](docs/V4_ARCHITECTURAL_DECISIONS.md) |
+| Database engineering | [ER diagram, indexes, and storage](docs/DATABASE.md) |
+| Security | [Security model](docs/SECURITY.md) · [Dependency inventory](reports/v4_final/dependency_audit.json) |
+| Deployment | [Docker and deployment guide](docs/V2_DEPLOYMENT.md) · [Optional Kubernetes manifests](infrastructure/kubernetes/README.md) |
+| Benchmarks and project status | [Historical benchmarks](docs/BENCHMARKS.md) · [V4 engineering report](reports/OPSMIND_V4_FINAL_REPORT.md) · [V4 progress](V4_PROGRESS.md) |
+| Interview preparation | [Technical interview guide](docs/INTERVIEW_PREP.md) |
 
-Synthetic "normal" data turned out too clean to separate detectors (0 false alarms each); replaying ~1 h of **real
-telemetry from this machine** did, exposing cross-host false alarms that per-host baselining fixes. The two
-Isolation Forest alarms left on real data are real events (Docker Desktop crashing, waking from sleep).
-Diagnosis evaluation ([reports/diagnosis_evaluation.md](reports/diagnosis_evaluation.md)): 100 % citation-id
-validity and groundedness, 0 prompt-injection leaks, 2/2 fabricated LLM claims caught by the verifier.
-A real local LLM (qwen2.5:1.5b via Ollama, [reports/diagnosis_evaluation_llm.md](reports/diagnosis_evaluation_llm.md))
-was evaluated and run inside the deployed app: it mostly copied causes from *past* incident reports, which led to
-new verifier checks (high-confidence claims 10 → 1, confident causes on healthy data 5 → 0).
-
-See [docs/ML_EVALUATION.md](docs/ML_EVALUATION.md) (methodology, caveats, forecasting: persistence beat the LSTM) and [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) (sparse vs dense vs hybrid vs reranked).
-
----
-
-## Additional Documentation
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) — system design, Mermaid diagrams, data flows, incident lifecycle, failure handling, security boundaries
-- [docs/OS_CONCEPTS.md](docs/OS_CONCEPTS.md) · [docs/OOP_PATTERNS.md](docs/OOP_PATTERNS.md) · [docs/DSA.md](docs/DSA.md) — where each concept lives in the code, with complexities
-- [docs/DATABASE.md](docs/DATABASE.md) — ER diagram and indexing strategy
-- [docs/DISTRIBUTED_SYSTEMS.md](docs/DISTRIBUTED_SYSTEMS.md) — delivery guarantees, priorities, scaling path
-- [docs/ML_EVALUATION.md](docs/ML_EVALUATION.md) · [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) · [docs/BENCHMARKS.md](docs/BENCHMARKS.md) — measured results and methods
-- [docs/API_AND_DEMO.md](docs/API_AND_DEMO.md) — REST/WebSocket reference and demo walkthrough (live OpenAPI at `/docs`)
-- [docs/SECURITY.md](docs/SECURITY.md) · [docs/DECISIONS.md](docs/DECISIONS.md) — security model and architecture decision log
-- [docs/INTERVIEW_PREP.md](docs/INTERVIEW_PREP.md) — technical interview Q&A for every major concept
-- [PROGRESS.md](PROGRESS.md) — implementation status, verified checks, known limitations
-
-`docs/CONCEPTS_AND_ALGORITHMS.md` and `docs/ML_AND_RAG_EVALUATION.md` are earlier condensed versions of the split documents above.
-
----
-
-## Known Limitations & Future Improvements
-
-- **SQLite write lock under high agent concurrency**: Local development defaults to SQLite, where 100 concurrent writers serialize on a single lock (p95 1.1–2.5 s). The Compose stack measured 27.5 ms p95 at 100 agents.
-- **Slow memory leaks** are detected in 58 s on average (90 s worst) by the trend detector, still above the 30 s target; leaks slower than ~3 points per 3 minutes rely on threshold alert rules.
-- **Evaluation data**: labelled metrics come from a synthetic generator and a small self-authored query set; real telemetry is ~1 h from one development machine and unlabelled.
-- **Small local LLMs are not good enough yet**: qwen2.5:1.5b via Ollama ran end to end but was less accurate (40 % vs 100 % top-1 root cause) and ~3,000× slower (63 s) than the rule-based diagnoser, so rules stay the default. Larger or hosted models are untested.
-- **Cross-encoder CPU latency**: Jointly scoring 20 candidates with `ms-marco-MiniLM-L-6-v2` on CPU takes ~627 ms p50; disabled by default (`OPSMIND_ENABLE_RERANKER=false`).
-- **Analysis is the throughput ceiling** (~80–100 events/s per ML shard vs ~1,300 events/s ingest); scale with `OPSMIND_ANALYSIS_SHARDS` and one ML worker per shard (measured ≈1.8× with 2). Changing the shard count re-warms moved servers.
-- **Future improvements**: evaluate a 7B+ or hosted LLM, a public labelled dataset (e.g. NAB), TimescaleDB/partitioning, OpenTelemetry tracing, longer real-telemetry collection from Linux hosts, a real Kubernetes deployment.
-
----
-
-## Security Considerations
-
-- **Never commit** `.env`, `.demo-credentials`, API tokens, or private telemetry.
-- Agent process collection omits command-line arguments and environment variables by default.
-- Log ingestion redacts bearer tokens, JWTs, passwords, connection strings, and API keys before persistence or LLM prompting.
-- All user routes enforce JWT auth, RBAC (`admin`, `operator`, `viewer`), and `organization_id` tenant isolation.
-- Retrieved documents and logs are treated strictly as untrusted data and sanitized against prompt injection.
+**Development history.** V1 established host monitoring, anomaly detection, diagnosis, and the dashboard. V2 added analysis recovery, timestamp-aware trends, and the public-data pilot. V3 stabilized dependencies and expanded the public CPU experiments. V4 added durable AI delivery, administrative replay, and the current evaluation evidence. [V1 project record](PROGRESS.md) · [V2 report](reports/OPSMIND_V2_FINAL_REPORT.md) · [V3 report](reports/v3_final/OPSMIND_V3_REPORT.md) · [V4 report](reports/OPSMIND_V4_FINAL_REPORT.md)
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
-
-## OpsMind V2
-
-See the [V2 results](reports/OPSMIND_V2_FINAL_REPORT.md), [dataset protocols](docs/V2_DATASETS.md), [deployment guide](docs/V2_DEPLOYMENT.md) and [open work](V2_PROGRESS.md). V2 adds timestamp-aware trend detection, analysis delivery recovery, and a separately measured public-data pilot.
-
-## OpsMind V3
-
-The [V3 report](reports/v3_final/OPSMIND_V3_REPORT.md) covers the current stabilization and public CPU experiments. The [V3 tracker](V3_PROGRESS.md) lists open work. Earlier benchmark results describe the V1 and V2 runs identified in their reports.
-
-## OpsMind V4
-
-The [V4 report](reports/OPSMIND_V4_FINAL_REPORT.md) records durable AI delivery, process-ranking measurements and current dependency findings. The [V4 tracker](V4_PROGRESS.md) links to the open engineering gates.
+[MIT](LICENSE)
