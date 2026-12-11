@@ -1,0 +1,52 @@
+{
+  "seed": 42,
+  "steps_per_run": 3000,
+  "results": [
+    {
+      "target": "cpu_usage",
+      "lookback": 36,
+      "horizon": 6,
+      "interval_seconds": 5,
+      "test_windows": 559,
+      "dataset_source": "synthetic:opsmind-generator-v1",
+      "persistence": {
+        "mae": 3.328,
+        "rmse": 4.2706
+      },
+      "moving_average": {
+        "mae": 3.8668,
+        "rmse": 4.8262
+      },
+      "lstm": {
+        "mae": 3.8905,
+        "rmse": 4.8128,
+        "train_seconds": 5.06
+      },
+      "lstm_beats_baselines": false,
+      "verdict": "LSTM does not beat simple baselines on this data; use baseline in production"
+    },
+    {
+      "target": "memory_usage",
+      "lookback": 36,
+      "horizon": 6,
+      "interval_seconds": 5,
+      "test_windows": 559,
+      "dataset_source": "synthetic:opsmind-generator-v1",
+      "persistence": {
+        "mae": 0.705,
+        "rmse": 0.879
+      },
+      "moving_average": {
+        "mae": 0.5238,
+        "rmse": 0.6459
+      },
+      "lstm": {
+        "mae": 0.5529,
+        "rmse": 0.6814,
+        "train_seconds": 2.99
+      },
+      "lstm_beats_baselines": false,
+      "verdict": "LSTM does not beat simple baselines on this data; use baseline in production"
+    }
+  ]
+}
