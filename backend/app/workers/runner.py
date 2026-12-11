@@ -23,7 +23,7 @@ from app.core import tracing
 from app.core.container import Container
 from app.core.observability import metrics
 from app.database.session import get_sessionmaker
-from app.models import AnalysisOutbox, TaskRecord
+from app.models import AIOutbox, AnalysisOutbox, Incident, KnowledgeDocument, TaskRecord
 from app.services import analysis_service, diagnosis_service, knowledge_service
 from app.workers import outbox
 from app.workers.queue import InMemoryTaskQueue, RedisTaskQueue, Task
@@ -61,6 +61,33 @@ async def _index(session, c: Container, p: dict) -> None:
     await knowledge_service.index_document(session, c, p["document_id"])
 
 
+async def _run_durable_ai(session, c: Container, task: Task) -> None:
+    claim = (update(AIOutbox).where(AIOutbox.id == task.payload["ai_outbox_id"],
+                                    AIOutbox.kind == task.kind,
+                                    AIOutbox.completed_at.is_(None), AIOutbox.failed_at.is_(None))
+             .values(completed_at=datetime.now(UTC)).returning(AIOutbox.resource_id))
+    resource = (await session.execute(claim)).scalar_one_or_none()
+    if resource is not None:
+        if task.kind == "index_document":
+            await knowledge_service.index_document(session, c, resource, durable=True)
+        elif await session.get(Incident, resource) is not None:
+            await diagnosis_service.diagnose(session, c, resource)
+    await session.commit()
+
+
+async def _fail_durable_ai(session, task: Task, error: str) -> None:
+    result = await session.execute(update(AIOutbox).where(
+        AIOutbox.id == task.payload["ai_outbox_id"], AIOutbox.kind == task.kind,
+        AIOutbox.completed_at.is_(None), AIOutbox.failed_at.is_(None),
+    ).values(failed_at=datetime.now(UTC), last_error=error[:120]).returning(AIOutbox.resource_id))
+    resource = result.scalar_one_or_none()
+    if resource is not None and task.kind == "index_document":
+        await session.execute(update(KnowledgeDocument).where(
+            KnowledgeDocument.id == resource, KnowledgeDocument.processing_status != "indexed",
+        ).values(processing_status="failed", error=error))
+    await session.commit()
+
+
 HANDLERS: dict[str, Callable[..., Awaitable[None]]] = {
     "analyze_metrics": _analyze, "diagnose_incident": _diagnose, "index_document": _index}
 # analysis is stateful per server (sliding windows): it must not be re-ordered across workers
@@ -96,7 +123,8 @@ class WorkerPool:
                 await s.rollback()
 
     async def handle(self, task: Task) -> None:
-        if task.key and task.kind != "analyze_metrics" and await self._already_done(task.key):  # idempotency under at-least-once delivery
+        durable_ai = "ai_outbox_id" in task.payload and task.kind in {"index_document", "diagnose_incident"}
+        if task.key and not durable_ai and task.kind != "analyze_metrics" and await self._already_done(task.key):  # idempotency under at-least-once delivery
             await self.c.queue.ack(task)
             metrics.inc("tasks_skipped_duplicate", kind=task.kind)
             return
@@ -107,13 +135,15 @@ class WorkerPool:
         t0 = time.perf_counter()
         try:
             async with get_sessionmaker()() as session:
-                if task.kind in SERIAL_KINDS:
+                if durable_ai:
+                    await _run_durable_ai(session, self.c, task)
+                elif task.kind in SERIAL_KINDS:
                     async with self._serial:
                         await handler(session, self.c, task.payload)
                 else:
                     await handler(session, self.c, task.payload)
             await self.c.queue.ack(task)
-            if task.kind != "analyze_metrics":  # high-volume idempotent-by-design tasks skip the ledger
+            if not durable_ai and task.kind != "analyze_metrics":  # high-volume idempotent-by-design tasks skip the ledger
                 await self._record(task, "done")
             metrics.inc("tasks_processed", kind=task.kind)
         except Exception as exc:
@@ -125,8 +155,12 @@ class WorkerPool:
                 if task.kind == "analyze_metrics" and "outbox_id" in task.payload:
                     async with get_sessionmaker()() as session:
                         await outbox.mark_failed(session, task.payload["outbox_id"], type(exc).__name__)
+                if durable_ai:
+                    async with get_sessionmaker()() as session:
+                        await _fail_durable_ai(session, task, task.last_error)
                 await self.c.queue.dead_letter(task)
-                await self._record(task, "dead", task.last_error)
+                if not durable_ai:
+                    await self._record(task, "dead", task.last_error)
             else:
                 delay = random.uniform(0, min(60, 2 ** task.attempts))  # backoff with full jitter
                 log.warning("task %s failed (attempt %d), retry in %.1fs: %s", task.kind, task.attempts, delay, task.last_error)
@@ -187,16 +221,13 @@ class WorkerPool:
             except Exception as exc:
                 log.warning("periodic %s failed: %s", name, exc)
 
-    async def _dispatch(self) -> None:
-        if isinstance(self.c.queue, InMemoryTaskQueue):
-            async with get_sessionmaker()() as session:
-                await outbox.recover_memory_queue(session)
+    async def _dispatch(self, relay) -> None:
         while not self.stop.is_set():
             try:
                 async with get_sessionmaker()() as session:
-                    sent = await outbox.dispatch(session, self.c)
+                    sent = await relay(session, self.c)
             except Exception:
-                log.exception("Analysis outbox dispatch failed")
+                log.exception("Outbox dispatch failed")
                 sent = 0
             if not sent:
                 try:
@@ -204,10 +235,20 @@ class WorkerPool:
                 except TimeoutError:
                     pass
 
+    async def _relay_outboxes(self) -> None:
+        if isinstance(self.c.queue, InMemoryTaskQueue):
+            async with get_sessionmaker()() as session:
+                await outbox.recover_memory_queue(session)
+        relays = []
+        if "analyze_metrics" in self.kinds:
+            relays.append(self._dispatch(outbox.dispatch))
+        if self.kinds & {"index_document", "diagnose_incident"}:
+            relays.append(self._dispatch(outbox.dispatch_ai))
+        await asyncio.gather(*relays)
+
     def start(self, periodic: bool = True) -> list[asyncio.Task]:
         tasks = [asyncio.create_task(self._consumer(i), name=f"worker-{i}") for i in range(self.concurrency)]
-        if "analyze_metrics" in self.kinds:
-            tasks.append(asyncio.create_task(self._dispatch(), name="analysis-outbox"))
+        tasks.append(asyncio.create_task(self._relay_outboxes(), name="outbox-relay"))
         if periodic:
             tasks += [
                 asyncio.create_task(self._periodic("heartbeats", 15, analysis_service.check_heartbeats)),

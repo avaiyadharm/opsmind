@@ -1,0 +1,5 @@
+{
+  "scope": "local outbox and knowledge tests before implementation",
+  "passed": 11,
+  "skipped": 1
+}

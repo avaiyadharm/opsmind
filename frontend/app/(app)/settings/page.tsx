@@ -62,8 +62,17 @@ export default function SettingsPage() {
   const queue = useQuery({
     queryKey: ["queue"],
     enabled: admin,
-    queryFn: () => api<{ stats: Record<string, number>; dead_letters: { kind: string; key: string; error: string }[] }>("/system/queue"),
+    queryFn: () => api<{ stats: Record<string, number>; dead_letters: { kind: string; key: string; error: string; replay_id?: string }[] }>("/system/queue"),
     refetchInterval: 5000,
+  });
+  const replayJob = useMutation({
+    mutationFn: (id: string) => api(`/system/queue/ai/${id}/replay`, { method: "POST" }),
+    onSuccess: () => {
+      toast.success("Job queued for replay");
+      void qc.invalidateQueries({ queryKey: ["queue"] });
+      void qc.invalidateQueries({ queryKey: ["audit"] });
+    },
+    onError: (error) => toast.error(String(error)),
   });
   const [enrollKey, setEnrollKey] = useState<string | null>(null);
   const [invite, setInvite] = useState<{ name: string; email: string; password: string; role: string } | null>(null);
@@ -225,7 +234,7 @@ export default function SettingsPage() {
           <TabsContent value="system" className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Organization analysis queue</CardTitle>
+                <CardTitle>Organization job queue</CardTitle>
               </CardHeader>
               <CardContent>
                 {queue.isError && <p className="text-sm text-danger">Queue status is unavailable.</p>}
@@ -236,11 +245,22 @@ export default function SettingsPage() {
                       <div key={i} className="rounded border border-danger/30 p-2">
                         <b>{d.kind}</b> {d.key}
                         <div className="text-danger">{d.error}</div>
+                        {d.replay_id && (
+                          <Button
+                            className="mt-2"
+                            size="sm"
+                            variant="outline"
+                            disabled={replayJob.isPending}
+                            onClick={() => d.replay_id && replayJob.mutate(d.replay_id)}
+                          >
+                            Retry job
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  queue.data && <p className="mt-3 text-xs text-muted-foreground">No failed analysis batches.</p>
+                  queue.data && <p className="mt-3 text-xs text-muted-foreground">No failed jobs.</p>
                 )}
               </CardContent>
             </Card>

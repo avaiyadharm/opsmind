@@ -76,3 +76,12 @@ test("viewer cannot see admin actions", async ({ page }) => {
   await page.goto("/alerts");
   await expect(page.getByRole("button", { name: "New rule" })).toHaveCount(0);
 });
+
+test("organization admins can inspect the AI job queue", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  await page.getByRole("tab", { name: "System" }).click();
+  await expect(page.getByRole("heading", { name: "Organization job queue" })).toBeVisible();
+  await expect(page.getByText("ai outstanding", { exact: true })).toBeVisible();
+  await expect(page.getByText("ai dead", { exact: true })).toBeVisible();
+});

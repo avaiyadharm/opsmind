@@ -56,7 +56,7 @@ test("capture README screenshots", async ({ page }) => {
 
   await page.goto("/settings");
   await page.getByRole("tab", { name: "System" }).click();
-  await page.getByRole("heading", { name: "Organization analysis queue" }).waitFor();
+  await page.getByRole("heading", { name: "Organization job queue" }).waitFor();
   await settle(page, 800);
   await page.screenshot({ path: out("08-analysis-queue") });
 });

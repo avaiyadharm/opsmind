@@ -8,6 +8,7 @@ Processes that exit mid-iteration (NoSuchProcess) or that we may not inspect
 
 from __future__ import annotations
 
+import heapq
 import time
 from typing import Any
 
@@ -39,7 +40,8 @@ class ProcessCollector(Collector):
         for p in psutil.process_iter(_ATTRS):
             total += 1
             info = p.info
-            status_counts[info.get("status") or "unknown"] = status_counts.get(info.get("status") or "unknown", 0) + 1
+            status = info.get("status") or "unknown"
+            status_counts[status] = status_counts.get(status, 0) + 1
             if info.get("cpu_percent") is None and info.get("memory_percent") is None:
                 continue  # AccessDenied produced only None values
             ct = info.get("create_time")
@@ -51,7 +53,7 @@ class ProcessCollector(Collector):
                 "create_time": ct, "running_seconds": round(now - ct, 1) if ct else None,
             })
         n = self.config.top_processes
-        by_cpu = sorted(procs, key=lambda p: p["cpu_percent"], reverse=True)[:n]
-        by_mem = sorted(procs, key=lambda p: p["memory_percent"], reverse=True)[:n]
+        by_cpu = heapq.nlargest(n, procs, key=lambda p: p["cpu_percent"])
+        by_mem = heapq.nlargest(n, procs, key=lambda p: p["memory_percent"])
         top = {p["pid"]: p for p in by_cpu + by_mem}
         return {"count": total, "status_counts": status_counts, "top": list(top.values())}

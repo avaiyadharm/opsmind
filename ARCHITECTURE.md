@@ -187,3 +187,7 @@ sequenceDiagram
 The relay keeps one unfinished published batch per host. A publish without a committed receipt may be retried. Old incomplete publications are eligible for redelivery after 15 minutes. The database completion marker prevents repeat effects for the same batch. Redis ownership tokens fence retry and acknowledgement from obsolete leases. Analysis checkpoints restore the model's bounded raw window, trend, calibration scores and debounce state. Late arrivals remain available through historical queries.
 
 Diagnosis publication, indexing and WebSocket fan-out still use separate delivery boundaries. See [V2 progress](V2_PROGRESS.md) and [deployment](docs/V2_DEPLOYMENT.md).
+
+## V4 automatic AI delivery
+
+Incident and knowledge services write an AI job in the same transaction as the initiating state. The relay publishes the job ID to the AI queue and records the publication. The worker uses that ID to claim its database row and completes it with the persisted effect. Administrators can replay jobs belonging to their organization. Replay closes the original job and creates a replacement with a new identity. Read the [V4 architecture decisions](docs/V4_ARCHITECTURAL_DECISIONS.md) for lock and cross-store limits.

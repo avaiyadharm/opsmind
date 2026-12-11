@@ -99,3 +99,20 @@ def test_bundled_knowledge_base_loads():
     assert len(files) >= 10
     for f in files:
         assert load(f.name, f.read_bytes()).title
+
+
+def test_retrieval_evaluation_accepts_relative_label_ids(tmp_path):
+    import json
+
+    from rag_engine.evaluation.evaluate import run
+
+    corpus = tmp_path / "corpus"
+    for folder, text in [("cache", "Redis eviction and memory policy"), ("network", "DNS resolver and routing")]:
+        path = corpus / folder / "runbook.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(f"# {folder}\n{text}\n")
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps([{"q": "Redis eviction", "relevant": ["cache/runbook.md"]}]))
+    result = run(str(corpus), "hashing", k=1, report_dir=str(tmp_path), labels=str(labels), candidates=2)
+    assert result["chunks_indexed"] == 2
+    assert result["results"]["sparse"]["recall"] == 1.0

@@ -10,7 +10,6 @@ from app.schemas.common import Page
 from app.schemas.knowledge import ChunkOut, DocumentOut, SearchHit, SearchIn, SearchOut
 from app.services import knowledge_service
 from app.services.audit import audit
-from app.workers.queue import AI_QUEUE, Task
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -71,11 +70,10 @@ async def delete(doc_id: str, user: OperatorDep, session: SessionDep, c: Contain
 
 
 @router.post("/documents/{doc_id}/reindex", response_model=DocumentOut)
-async def reindex(doc_id: str, user: OperatorDep, session: SessionDep, c: ContainerDep):
+async def reindex(doc_id: str, user: OperatorDep, session: SessionDep):
     d = await _doc(session, user, doc_id)
-    d.processing_status = "pending"
+    knowledge_service.schedule_index(session, d)
     await session.commit()
-    await c.queue.enqueue(Task(queue=AI_QUEUE, kind="index_document", payload={"document_id": d.id}, priority=3, key=""))
     return d
 
 

@@ -5,13 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.container import Container
 from app.core.errors import AppError, Conflict, NotFound
-from app.models import Incident, KnowledgeChunk, KnowledgeDocument
-from app.workers.queue import AI_QUEUE, Task
+from app.models import AIOutbox, Incident, KnowledgeChunk, KnowledgeDocument
 from rag_engine.chunking.chunker import chunk_pages
 from rag_engine.loaders.loaders import DocumentError, load
 from rag_engine.pipeline import ChunkRecord
@@ -45,18 +44,27 @@ async def upload(session: AsyncSession, c: Container, org_id: str, filename: str
                                     ordinal=ch.ordinal, heading=ch.heading[:300], page=ch.page, text=ch.text,
                                     token_count=ch.token_count) for ch in chunks])
     doc.chunk_count = len(chunks)
-    await session.commit()
     if enqueue:
-        await c.queue.enqueue(Task(queue=AI_QUEUE, kind="index_document", payload={"document_id": doc.id}, priority=3, key=f"index:{doc.id}:{doc.version}"))
+        schedule_index(session, doc)
+    await session.commit()
     return doc
 
 
-async def index_document(session: AsyncSession, c: Container, document_id: str) -> int:
+def schedule_index(session: AsyncSession, doc: KnowledgeDocument) -> None:
+    doc.processing_status = "pending"
+    doc.error = None
+    session.add(AIOutbox(kind="index_document", resource_id=doc.id, priority=3))
+
+
+async def index_document(session: AsyncSession, c: Container, document_id: str, *, durable: bool = False) -> int:
+    await session.execute(update(KnowledgeDocument).where(KnowledgeDocument.id == document_id)
+                          .values(processing_status=KnowledgeDocument.processing_status))
     doc = await session.get(KnowledgeDocument, document_id)
     if doc is None:
         return 0
     doc.processing_status = "processing"
-    await session.commit()
+    if not durable:
+        await session.commit()
     try:
         rag = await c.rag()
         rows = (await session.execute(select(KnowledgeChunk).where(KnowledgeChunk.document_id == doc.id)
@@ -67,6 +75,8 @@ async def index_document(session: AsyncSession, c: Container, document_id: str) 
         doc.processing_status, doc.error = "indexed", None
         doc.meta = {**doc.meta, "embedding_model": rag.embedder.name, "embedding_dim": rag.embedder.dim}
     except Exception as exc:
+        if durable:
+            raise
         doc.processing_status, doc.error = "failed", f"{type(exc).__name__}: {exc}"[:1000]
         await session.commit()
         raise
@@ -117,6 +127,8 @@ async def delete_document(session: AsyncSession, c: Container, org_id: str, docu
                                                                  KnowledgeDocument.organization_id == org_id))).scalar_one_or_none()
     if doc is None:
         raise NotFound("document not found")
+    await session.execute(update(KnowledgeDocument).where(KnowledgeDocument.id == doc.id)
+                          .values(processing_status=KnowledgeDocument.processing_status))
     rag = await c.rag()
     await asyncio.to_thread(rag.delete_document, org_id, doc.id)
     await session.execute(delete(KnowledgeChunk).where(KnowledgeChunk.document_id == doc.id))

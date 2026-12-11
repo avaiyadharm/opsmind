@@ -20,7 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, IdMixin, JSONType, TimestampMixin, UTCDateTime, utcnow
 
-__all__ = ["User", "Organization", "Membership", "RefreshToken", "Server", "Agent", "Metric", "ProcessSnapshot",
+__all__ = ["AIOutbox", "User", "Organization", "Membership", "RefreshToken", "Server", "Agent", "Metric", "ProcessSnapshot",
            "LogEntry", "Incident", "IncidentEvidence", "IncidentEvent", "AIDiagnosis", "KnowledgeDocument",
            "KnowledgeChunk", "MLModel", "AlertRule", "AuditLog", "ServiceNode", "ServiceDependency", "TaskRecord", "AnalysisOutbox", "DetectorCheckpoint",
            "ROLES", "INCIDENT_STATUSES", "SEVERITIES"]
@@ -345,3 +345,21 @@ class DetectorCheckpoint(Base):
     __tablename__ = "detector_checkpoints"
     server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
     state: Mapped[dict] = mapped_column(JSONType)
+
+
+class AIOutbox(IdMixin, Base):
+    __tablename__ = "ai_outbox"
+    kind: Mapped[str] = mapped_column(String(32))
+    resource_id: Mapped[str] = mapped_column(String(32))
+    priority: Mapped[int] = mapped_column(Integer)
+    available_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    failed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(120))
+    __table_args__ = (
+        Index("ix_ai_outbox_ready", "available_at", "id",
+              postgresql_where=text("completed_at IS NULL AND failed_at IS NULL"),
+              sqlite_where=text("completed_at IS NULL AND failed_at IS NULL")),
+    )

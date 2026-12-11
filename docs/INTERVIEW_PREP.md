@@ -86,3 +86,11 @@ OpenTelemetry tracing, Kubernetes manifests, real labelled incident data.
 - **How did the public evaluation change the conclusion?** The NAB adapter uses native units and holds out later observations. The fixed calibration detected each held-out event in two CPU series, yet detected very few labelled points. Small independently sourced samples exposed a weakness hidden by high synthetic scores.
 - **How is a claimed metric checked?** The assistant verifies that the cited source is current telemetry and contains the displayed excerpt. Historical and documentation excerpts are displayed under their own labels. Hypotheses remain unverified and require a current evidence reference.
 - **How does a trace cross processes?** The ingest span writes an internal W3C trace header to its outbox row. The relay makes a child span and copies context to the task. The worker continues that trace from the queued task. The SDK uses bounded asynchronous export.
+
+## V4 discussion points
+
+- **Why does AI job replay allocate a new ID?** An earlier broker delivery can arrive after an operator initiates replay. The replacement gets its own identity. The terminal state of the old row prevents delayed old deliveries from claiming work.
+- **Where does indexing become visible?** The database gates retrieval by document state. Qdrant writes may finish before PostgreSQL commits, so the worker's retry rebuilds the document's vectors. This gives recoverable indexing with distinct transaction boundaries.
+- **Does a faster ranking routine mean a faster agent?** The measured top-k stage was about 50% faster on synthetic rows. Process enumeration and attribute collection were outside that measurement.
+- **How do you compare a model with its fallback?** Attribute each diagnosis to its actual report source. Report denominators, source-specific accuracy and end-to-end latency. Validate usefulness and grounding independently on case data suitable for the target deployment.
+- **Why did normal-only calibration show no change?** All three approved validation splits already contained zero positive labels. The experiment verifies protocol behavior and gives no evidence for a model promotion.

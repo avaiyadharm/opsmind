@@ -23,3 +23,9 @@ telemetry from one machine; say so if asked. No LLM was evaluated end to end.
 - Built a concurrent infrastructure-monitoring pipeline with FastAPI, PostgreSQL and Redis, using a transactional outbox, lease-based task ownership and versioned detector checkpoints.
 - Improved timestamp-aware anomaly detection and evaluated Isolation Forest and robust Z-scores on held-out public NAB CPU telemetry alongside synthetic tests.
 - Added evidence-checked AI responses and adaptive BM25/vector reranking to a Next.js dashboard with authenticated real-time WebSocket updates.
+
+## V4 work
+
+- Extended OpsMind’s PostgreSQL transactional outbox to incident diagnosis and knowledge indexing, and verified broker recovery, duplicate delivery and tenant-scoped replay.
+- Optimized CPU and memory process ranking with bounded heaps, reducing ranking time by about 50% in a repeatable 4,000-row microbenchmark.
+- Built reproducible anomaly and retrieval evaluation tooling and separated historical live LLM output from deterministic fallback performance.

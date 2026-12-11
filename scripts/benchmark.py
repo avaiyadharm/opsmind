@@ -125,10 +125,10 @@ def bench_detection_delay() -> dict:
     }
 
 
-async def bench_100_agents_http(n_agents: int = 100, rounds: int = 3) -> dict:
+async def bench_100_agents_http(n_agents: int = 100, rounds: int = 3, database_url: str | None = None) -> dict:
     with tempfile.TemporaryDirectory() as td:
         os.environ["OPSMIND_ENV"] = "test"
-        os.environ["OPSMIND_DATABASE_URL"] = f"sqlite+aiosqlite:///{td}/bench.db"
+        os.environ["OPSMIND_DATABASE_URL"] = database_url or f"sqlite+aiosqlite:///{td}/bench.db"
         os.environ["OPSMIND_JWT_SECRET"] = "bench-secret-" + "x" * 40
         os.environ["OPSMIND_AGENT_ENROLLMENT_KEY"] = "bench-enroll-key"
         os.environ["OPSMIND_EMBEDDING_BACKEND"] = "hashing"
@@ -145,6 +145,10 @@ async def bench_100_agents_http(n_agents: int = 100, rounds: int = 3) -> dict:
 
         get_settings.cache_clear()
         reset_state()
+        if database_url:
+            from app.database.migrate import upgrade_to_head
+
+            await asyncio.to_thread(upgrade_to_head, database_url)
         app = create_app(get_settings(), start_workers=False)
         port = _free_port()
         server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -163,10 +167,12 @@ async def bench_100_agents_http(n_agents: int = 100, rounds: int = 3) -> dict:
         errors = 0
         try:
             async with httpx.AsyncClient(base_url=base, timeout=30.0, limits=httpx.Limits(max_connections=128)) as client:
-                await client.post(
+                registration = await client.post(
                     "/api/v1/auth/register",
                     json={"name": "Bench", "email": "b@example.com", "password": "supersecret123", "organization_name": "Bench"},
                 )
+
+                registration.raise_for_status()
 
                 async def reg(i: int) -> dict:
                     r = await client.post(
@@ -286,11 +292,12 @@ def main() -> None:
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
     if args.ingest_only:
+        database_url = os.getenv("OPSMIND_BENCH_DATABASE_URL")
         result = {
-            "engine": "SQLite",
+            "engine": "PostgreSQL" if database_url else "SQLite",
             "workers_enabled": False,
             "rounds": 3,
-            "ingestion": asyncio.run(bench_100_agents_http(n_agents=100, rounds=3)),
+            "ingestion": asyncio.run(bench_100_agents_http(n_agents=100, rounds=3, database_url=database_url)),
             "cpu_spike": bench_detection_delay(),
         }
         (out / "system_metrics.json").write_text(json.dumps(result, indent=2) + "\n")

@@ -1,0 +1,44 @@
+{
+  "diagnosis_evaluation": {
+    "provenance": "historical V2 rerating, no new inference",
+    "provider": "deterministic-rules",
+    "sources": {
+      "configured_model": {
+        "reports": 0,
+        "top1_accuracy": null,
+        "median_end_to_end_seconds": null
+      },
+      "fallback": {
+        "reports": 0,
+        "top1_accuracy": null,
+        "median_end_to_end_seconds": null
+      },
+      "deterministic": {
+        "reports": 24,
+        "top1_accuracy": 1,
+        "median_end_to_end_seconds": 0.02
+      }
+    }
+  },
+  "diagnosis_evaluation_llm": {
+    "provenance": "historical V2 rerating, no new inference",
+    "provider": "ollama:qwen2.5:1.5b",
+    "sources": {
+      "configured_model": {
+        "reports": 12,
+        "top1_accuracy": 0.25,
+        "median_end_to_end_seconds": 63.66
+      },
+      "fallback": {
+        "reports": 3,
+        "top1_accuracy": 1,
+        "median_end_to_end_seconds": 50.41
+      },
+      "deterministic": {
+        "reports": 0,
+        "top1_accuracy": null,
+        "median_end_to_end_seconds": null
+      }
+    }
+  }
+}
