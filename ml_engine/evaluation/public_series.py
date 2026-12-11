@@ -17,9 +17,19 @@ from ml_engine.datasets.registry import LOADERS, load
 from ml_engine.evaluation.metrics import evaluate, segments
 
 
-def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_forest") -> dict:
+def causal_features(values: pd.DataFrame) -> pd.DataFrame:
+    """Retain native levels and add per-sample changes and trailing residuals."""
+    previous_level = values.ewm(span=12, adjust=False, ignore_na=True).mean().shift(1)
+    return pd.concat([
+        values,
+        values.diff().add_suffix("_delta"),
+        (values - previous_level).add_suffix("_residual"),
+    ], axis=1)
+
+
+def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_forest", temporal: bool = False) -> dict:
     a, b = data.train_end, data.validation_end
-    features = data.values
+    features = causal_features(data.values) if temporal else data.values
     imputer = SimpleImputer(strategy="median", add_indicator=True)
     train = imputer.fit_transform(features.iloc[:a])
     validation = imputer.transform(features.iloc[a:b])
@@ -56,11 +66,11 @@ def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_fo
             delays.append((clock[hit] - clock[start]).total_seconds() if isinstance(clock, pd.DatetimeIndex) else hit - start)
     unit = "seconds" if isinstance(clock, pd.DatetimeIndex) else "samples"
     results.update(delay_unit=unit, detected_event_delays=delays, missed_events=results["events"] - len(delays))
-    fingerprint = hashlib.sha256(pd.util.hash_pandas_object(features, index=True).values.tobytes()
+    fingerprint = hashlib.sha256(pd.util.hash_pandas_object(data.values, index=True).values.tobytes()
                                  + data.labels.to_numpy(dtype="int8").tobytes()).hexdigest()
     return {"dataset": data.source, "entity": data.entity, "protocol": data.protocol, "source": data.license_reference,
             "normalized_sha256": fingerprint, "features": list(features.columns), "rows": [a, b-a, len(test)],
-            "seed": seed, "model": name, "threshold": threshold,
+            "seed": seed, "feature_set": "causal_temporal" if temporal else "native", "model": name, "threshold": threshold,
             "calibration": "99th percentile of validation scores", "results": results}
 
 
@@ -71,8 +81,9 @@ def main() -> None:
     ap.add_argument("entity")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--detector", choices=["isolation_forest", "robust_z"], default="isolation_forest")
+    ap.add_argument("--temporal", action="store_true")
     args = ap.parse_args()
-    print(json.dumps(benchmark(load(args.dataset, args.root, args.entity), args.seed, args.detector), indent=2))
+    print(json.dumps(benchmark(load(args.dataset, args.root, args.entity), args.seed, args.detector, args.temporal), indent=2))
 
 
 if __name__ == "__main__":

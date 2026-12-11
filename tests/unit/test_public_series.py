@@ -70,3 +70,12 @@ def test_review_annotation_timezone_and_idempotence(tmp_path):
     assert read(path, "host-b") == []
     with pytest.raises(ValueError, match="time zone"):
         record(path, "host-a", "2026-08-01T06:30:00", "2026-08-01T06:40:00Z", "normal")
+
+
+def test_causal_features_unchanged_by_future_samples():
+    from ml_engine.evaluation.public_series import causal_features
+
+    values = pd.DataFrame({"cpu": [10, 12, 15, 80, 50]})
+    expected = causal_features(values.iloc[:3])
+    pd.testing.assert_frame_equal(causal_features(values).iloc[:3], expected)
+    assert expected.iloc[2]["cpu_delta"] == 3

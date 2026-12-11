@@ -1,0 +1,9 @@
+{
+  "revision": "993e7aefbc3b32d03d23b25453b4a7c6bb72e149",
+  "system": "macOS-26.6.2-x86_64-i386-64bit",
+  "python": "3.11.15",
+  "node": "v22.17.0",
+  "logical_cores": 16,
+  "nab_revision": "ea702d75cc2258d9d7dd35ca8e5e2539d71f3140",
+  "seed": 42
+}

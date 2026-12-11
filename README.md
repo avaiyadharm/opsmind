@@ -258,3 +258,7 @@ MIT License — see [LICENSE](LICENSE).
 ## OpsMind V2
 
 See the [V2 results](reports/OPSMIND_V2_FINAL_REPORT.md), [dataset protocols](docs/V2_DATASETS.md), [deployment guide](docs/V2_DEPLOYMENT.md) and [open work](V2_PROGRESS.md). V2 adds timestamp-aware trend detection, analysis delivery recovery, and a separately measured public-data pilot.
+
+## OpsMind V3
+
+The [V3 report](reports/v3_final/OPSMIND_V3_REPORT.md) covers the current stabilization and public CPU experiments. The [V3 tracker](V3_PROGRESS.md) lists open work. Earlier benchmark results describe the V1 and V2 runs identified in their reports.
