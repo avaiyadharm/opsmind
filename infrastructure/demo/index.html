@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>OpsMind V4 · Interactive replay</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">OpsMind <small>V4</small></a>
+    <a href="https://github.com/avaiyadharm/opsmind">Source repository</a>
+  </header>
+  <main>
+    <p class="notice">Demonstration environment · Recorded synthetic infrastructure · Deterministic diagnosis</p>
+    <h1>Infrastructure replay</h1>
+    <p class="intro">Follow a synthetic CPU spike from host telemetry to a recorded incident and its supporting evidence.</p>
+    <p id="error" role="alert" hidden></p>
+    <section id="replay" aria-labelledby="metric-title" hidden>
+      <div class="strip">
+        <div><label for="host">Simulated host</label><select id="host"></select></div>
+        <div class="actions"><button type="button" id="play">Replay CPU spike</button><button type="button" id="reset">Reset view</button></div>
+      </div>
+      <div id="stats" class="stats"></div>
+      <article>
+        <h2 id="metric-title">CPU history</h2>
+        <canvas id="chart" width="1040" height="210" aria-hidden="true"></canvas>
+        <label for="sample">Recorded sample</label>
+        <input type="range" id="sample" min="0" value="0">
+        <p id="playback" role="status"></p>
+      </article>
+      <div class="columns">
+        <article>
+          <h2>Recorded incidents</h2>
+          <label for="incident">Select an incident</label>
+          <select id="incident"></select>
+          <div id="evidence"></div>
+        </article>
+        <article>
+          <h2>Top processes</h2>
+          <div id="processes"></div>
+          <h2>Declared dependencies</h2>
+          <ul id="dependencies"></ul>
+        </article>
+      </div>
+      <div class="columns">
+        <article><h2>Model evaluation</h2><div id="models"></div></article>
+        <article><h2>Recorded job status</h2><div id="jobs"></div><p class="muted">Counters are a snapshot from the recording. Playback has no backend calls or job controls.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer>Portfolio replay from a local OpsMind run.</footer>
+</body>
+</html>

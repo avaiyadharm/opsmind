@@ -1,0 +1,13 @@
+# OpsMind V4 demonstration validation
+
+| Check | Observed result |
+| --- | --- |
+| Application source | Main commit `5d23f822e02604f09864ce671c23e5e5e4fb0b62`. The demonstration files are local working-tree additions. |
+| Recording | Playwright passed the live recording scenario. Export is 87.37 seconds, 1920 × 1080, 30 fps, H.264 MP4, silent with burned-in captions. An anonymous download matched the local MP4 byte for byte. Visual sampling showed the overview, incident, cited assistant response, and queue. Login ran in a separate unrecorded context. |
+| Video and accessibility | [GitHub release](https://github.com/avaiyadharm/opsmind/releases/tag/opsmind-v4-demo) · [MP4](https://github.com/avaiyadharm/opsmind/releases/download/opsmind-v4-demo/opsmind-demo.mp4) · [Thumbnail](../docs/demo/opsmind-demo-thumbnail.png) · [Transcript](../docs/demo/TRANSCRIPT.md) |
+| Recorded stack | Loopback Next.js and FastAPI, fresh SQLite plus in-process workers, embedded Qdrant, synthetic registry, and four simulated agents. The CPU spike was sent through real ingestion and produced a stored incident and deterministic diagnosis. The recording does not use the separate Redis-worker Compose topology. |
+| Replay architecture | Static export of recorded synthetic data. BM25 and hashing embeddings were used in the source run. Recorded diagnosis mode was deterministic. The replay has no sign-in, API, WebSocket, database credentials, administrative controls, or live provider. |
+| Browser and security checks | Both Chromium replay tests passed locally and against public HTTPS in fresh desktop and mobile sessions. The three checked administrative API paths returned 404 for GET and 405 for POST on Pages. They covered host selection, CPU spike playback and reset, evidence, model analytics, queue visibility, and unavailable agent enrollment, upload, and replay mutation endpoints. Python and targeted frontend lint and TypeScript validation passed. |
+| Cloudflare | [Public HTTPS replay](https://opsmind-v4-demo.pages.dev/) deployed on Cloudflare Pages by Direct Upload. The public HTML and snapshot match the local files, and the response enforces the supplied content security policy. [Deployment steps](../docs/demo/DEPLOYMENT.md) · [Security review](../docs/demo/SECURITY.md). |
+| README | Local README includes the verified release asset, transcript, and public replay link. |
+| Cost and limitations | The static architecture needs no paid backend, database, or LLM. The recording, tests, and Cloudflare Pages free-tier deployment used no paid services. Replay is a bounded snapshot and exposes no production telemetry. |

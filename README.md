@@ -11,6 +11,8 @@
 </p>
 
 <p align="center">
+  <a href="#video-demonstration">Watch Demo</a> ·
+  <a href="https://opsmind-v4-demo.pages.dev/">Live Demo</a> ·
   <a href="#application-showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -22,6 +24,16 @@
 When a service slows down, the clues are often split across host metrics, process snapshots, logs, dependency maps, and past incident reports. OpsMind brings that evidence into one investigation workflow. Host agents stream telemetry to FastAPI, workers analyze it asynchronously, and the dashboard connects detected anomalies with the observations and runbooks an operator can use to investigate.
 
 **OpsMind V4 is a production-oriented engineering project.** AI diagnoses present cited hypotheses for operator review. The system uses read-only diagnostic tools and leaves remediation to the operator.
+
+## Video demonstration
+
+[![Watch the 87-second OpsMind demonstration](docs/demo/opsmind-demo-thumbnail.png)](https://github.com/avaiyadharm/opsmind/releases/download/opsmind-v4-demo/opsmind-demo.mp4)
+
+Follow a synthetic CPU spike from live telemetry to a generated incident, cited diagnosis, and queue inspection. The recording uses deterministic diagnosis and hybrid retrieval with hashing embeddings. [Accessible transcript](docs/demo/TRANSCRIPT.md) · [Interactive replay setup](docs/demo/DEPLOYMENT.md)
+
+## Interactive demo
+
+[Explore the public replay](https://opsmind-v4-demo.pages.dev/) to replay a recorded CPU spike, inspect incident evidence, and explore service dependencies, model results, and job counts. It uses simulated telemetry and recorded deterministic diagnoses. Playback runs in the browser without an account or a live backend. [Deployment and maintenance guide](docs/demo/DEPLOYMENT.md)
 
 ## Application showcase
 
