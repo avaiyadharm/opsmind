@@ -1,0 +1,270 @@
+[
+  {
+    "dataset": "nab",
+    "entity": "realAWSCloudwatch/ec2_cpu_utilization_24ae8d.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "be70068a3d7c7701c3a9ac69886237e9db340b3f9240ebc693e73fec18342e0f",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      2419,
+      806,
+      807
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.6909897999896454,
+    "calibration": "99th percentile of validation scores",
+    "calibration_rows": 806,
+    "results": {
+      "precision": 0.6667,
+      "recall": 0.0299,
+      "f1": 0.0571,
+      "accuracy": 0.5093,
+      "false_positive_rate": 0.0148,
+      "pr_auc": 0.5119,
+      "confusion_matrix": {
+        "tn": 399,
+        "fp": 6,
+        "fn": 390,
+        "tp": 12
+      },
+      "event_recall": 1.0,
+      "events": 2,
+      "events_detected": 2,
+      "delay_unit": "seconds",
+      "detected_event_delays": [
+        26100.0,
+        0.0
+      ],
+      "missed_events": 0
+    }
+  },
+  {
+    "dataset": "nab",
+    "entity": "realAWSCloudwatch/ec2_cpu_utilization_24ae8d.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "be70068a3d7c7701c3a9ac69886237e9db340b3f9240ebc693e73fec18342e0f",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      2419,
+      806,
+      807
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.6909897999896454,
+    "calibration": "99th percentile of labelled-normal validation scores",
+    "calibration_rows": 806,
+    "results": {
+      "precision": 0.6667,
+      "recall": 0.0299,
+      "f1": 0.0571,
+      "accuracy": 0.5093,
+      "false_positive_rate": 0.0148,
+      "pr_auc": 0.5119,
+      "confusion_matrix": {
+        "tn": 399,
+        "fp": 6,
+        "fn": 390,
+        "tp": 12
+      },
+      "event_recall": 1.0,
+      "events": 2,
+      "events_detected": 2,
+      "delay_unit": "seconds",
+      "detected_event_delays": [
+        26100.0,
+        0.0
+      ],
+      "missed_events": 0
+    }
+  },
+  {
+    "dataset": "nab",
+    "entity": "realAWSCloudwatch/ec2_cpu_utilization_825cc2.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "32c4c74ae88f50ef115c334926e49d52cf36d8f150dbdeec577d8925eac089f0",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      2419,
+      806,
+      807
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.5893211332784913,
+    "calibration": "99th percentile of validation scores",
+    "calibration_rows": 806,
+    "results": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "accuracy": 0.9888,
+      "false_positive_rate": 0.0112,
+      "pr_auc": null,
+      "confusion_matrix": {
+        "tn": 798,
+        "fp": 9,
+        "fn": 0,
+        "tp": 0
+      },
+      "event_recall": null,
+      "events": 0,
+      "events_detected": 0,
+      "delay_unit": "seconds",
+      "detected_event_delays": [],
+      "missed_events": 0
+    }
+  },
+  {
+    "dataset": "nab",
+    "entity": "realAWSCloudwatch/ec2_cpu_utilization_825cc2.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "32c4c74ae88f50ef115c334926e49d52cf36d8f150dbdeec577d8925eac089f0",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      2419,
+      806,
+      807
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.5893211332784913,
+    "calibration": "99th percentile of labelled-normal validation scores",
+    "calibration_rows": 806,
+    "results": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "accuracy": 0.9888,
+      "false_positive_rate": 0.0112,
+      "pr_auc": null,
+      "confusion_matrix": {
+        "tn": 798,
+        "fp": 9,
+        "fn": 0,
+        "tp": 0
+      },
+      "event_recall": null,
+      "events": 0,
+      "events_detected": 0,
+      "delay_unit": "seconds",
+      "detected_event_delays": [],
+      "missed_events": 0
+    }
+  },
+  {
+    "dataset": "nab",
+    "entity": "realKnownCause/cpu_utilization_asg_misconfiguration.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "d8ee653ecb72eef54cf574836b048e0727ad1e4aed9a4148051a4330da8bc750",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      10830,
+      3610,
+      3610
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.7217224705076458,
+    "calibration": "99th percentile of validation scores",
+    "calibration_rows": 3610,
+    "results": {
+      "precision": 0.3333,
+      "recall": 0.0033,
+      "f1": 0.0066,
+      "accuracy": 0.5834,
+      "false_positive_rate": 0.0047,
+      "pr_auc": 0.5249,
+      "confusion_matrix": {
+        "tn": 2101,
+        "fp": 10,
+        "fn": 1494,
+        "tp": 5
+      },
+      "event_recall": 1.0,
+      "events": 1,
+      "events_detected": 1,
+      "delay_unit": "seconds",
+      "detected_event_delays": [
+        67200.0
+      ],
+      "missed_events": 0
+    }
+  },
+  {
+    "dataset": "nab",
+    "entity": "realKnownCause/cpu_utilization_asg_misconfiguration.csv",
+    "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+    "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+    "normalized_sha256": "d8ee653ecb72eef54cf574836b048e0727ad1e4aed9a4148051a4330da8bc750",
+    "features": [
+      "value",
+      "value_delta",
+      "value_residual"
+    ],
+    "rows": [
+      10830,
+      3610,
+      3610
+    ],
+    "seed": 42,
+    "feature_set": "causal_temporal",
+    "model": "native-feature Isolation Forest (100 trees)",
+    "threshold": 0.7217224705076458,
+    "calibration": "99th percentile of labelled-normal validation scores",
+    "calibration_rows": 3610,
+    "results": {
+      "precision": 0.3333,
+      "recall": 0.0033,
+      "f1": 0.0066,
+      "accuracy": 0.5834,
+      "false_positive_rate": 0.0047,
+      "pr_auc": 0.5249,
+      "confusion_matrix": {
+        "tn": 2101,
+        "fp": 10,
+        "fn": 1494,
+        "tp": 5
+      },
+      "event_recall": 1.0,
+      "events": 1,
+      "events_detected": 1,
+      "delay_unit": "seconds",
+      "detected_event_delays": [
+        67200.0
+      ],
+      "missed_events": 0
+    }
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "median_ms_per_run": 0.6731495599888149,
+  "processes": 4000,
+  "top_per_metric": 10,
+  "seed": 42,
+  "scope": "CPU and memory selection only, prebuilt process rows; seven blocks of 100 repetitions"
+}

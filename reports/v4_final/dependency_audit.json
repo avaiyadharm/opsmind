@@ -1,0 +1,22 @@
+{
+  "command": "pip-audit -r requirements.txt",
+  "reported_advisories": 29,
+  "packages": {
+    "pyjwt": {
+      "version": "2.10.1",
+      "advisories": 17
+    },
+    "orjson": {
+      "version": "3.10.12",
+      "advisories": 4
+    },
+    "pytest": {
+      "version": "8.3.4",
+      "advisories": 1
+    },
+    "starlette": {
+      "version": "0.41.3",
+      "advisories": 7
+    }
+  }
+}

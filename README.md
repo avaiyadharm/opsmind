@@ -45,21 +45,21 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for data-flow sequence diagrams, database
 
 | Infrastructure Overview (Dark Mode) | Infrastructure Overview (Light Mode) |
 |---|---|
-| ![Overview Dark](docs/screenshots/v2/01-overview-dark.png) | ![Overview Light](docs/screenshots/v2/02-overview-light.png) |
+| ![Overview Dark](docs/screenshots/v4/01-overview-dark.png) | ![Overview Light](docs/screenshots/v4/02-overview-light.png) |
 
 | Incident AI Diagnosis & Evidence | Server Telemetry & Processes |
 |---|---|
-| ![Incident Diagnosis](docs/screenshots/v2/04-incident-diagnosis.png) | ![Server Detail](docs/screenshots/v2/03-server-detail.png) |
+| ![Incident Diagnosis](docs/screenshots/v4/04-incident-diagnosis.png) | ![Server Detail](docs/screenshots/v4/03-server-detail.png) |
 
 | Evidence-Backed AI Assistant | Service Dependency Map |
 |---|---|
-| ![AI Assistant](docs/screenshots/v2/05-ai-assistant.png) | ![Service Map](docs/screenshots/v2/06-service-map.png) |
+| ![AI Assistant](docs/screenshots/v4/05-ai-assistant.png) | ![Service Map](docs/screenshots/v4/06-service-map.png) |
 
 | ML Analytics & Model Comparison |
 |---|
-| ![ML Analytics](docs/screenshots/v2/07-ml-analytics.png) |
+| ![ML Analytics](docs/screenshots/v4/07-ml-analytics.png) |
 
-![Organization analysis queue with simulated demo data](docs/screenshots/v2/08-analysis-queue.png)
+![Organization job queue with simulated demo data](docs/screenshots/v4/08-analysis-queue.png)
 
 ---
 
@@ -262,3 +262,7 @@ See the [V2 results](reports/OPSMIND_V2_FINAL_REPORT.md), [dataset protocols](do
 ## OpsMind V3
 
 The [V3 report](reports/v3_final/OPSMIND_V3_REPORT.md) covers the current stabilization and public CPU experiments. The [V3 tracker](V3_PROGRESS.md) lists open work. Earlier benchmark results describe the V1 and V2 runs identified in their reports.
+
+## OpsMind V4
+
+The [V4 report](reports/OPSMIND_V4_FINAL_REPORT.md) records durable AI delivery, process-ranking measurements and current dependency findings. The [V4 tracker](V4_PROGRESS.md) links to the open engineering gates.

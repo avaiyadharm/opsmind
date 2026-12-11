@@ -46,7 +46,7 @@ def metrics_at_k(ranked: list[str], relevant: set[str], k: int) -> dict[str, flo
     return {"recall": recall, "precision": precision, "mrr": rr, "ndcg": dcg / idcg if idcg else 0.0}
 
 
-def build_pipeline(kb: Path, embedding: str, rerank: bool) -> RAGPipeline:
+def build_pipeline(kb: Path, embedding: str, rerank: bool, *, relative_ids: bool = False) -> RAGPipeline:
     embedder = create_embedder(embedding)
     store = QdrantVectorStore(embedder.dim, embedder.name, path=None)  # in-memory
     reranker = None
@@ -58,17 +58,28 @@ def build_pipeline(kb: Path, embedding: str, rerank: bool) -> RAGPipeline:
     records = []
     for f in sorted(kb.rglob("*.md")):
         doc = load(f.name, f.read_bytes())
+        document_id = f.relative_to(kb).as_posix() if relative_ids else f.name
         for c in chunk_pages(doc.pages, 500, 75):
-            records.append(ChunkRecord(f"{f.name}#{c.ordinal}", f.name, ORG, doc.title, c.heading, c.text,
+            records.append(ChunkRecord(f"{document_id}#{c.ordinal}", document_id, ORG, doc.title, c.heading, c.text,
                                        f.parent.name, c.page, c.ordinal))
     pipe.index(records)
     return pipe
 
 
 def run(kb: str = "knowledge_base", embedding: str = "auto", rerank: bool = False, k: int = 5,
-        report_dir: str = "reports") -> dict:
-    data = json.loads(Path(__file__).with_name("dataset.json").read_text())
-    pipe = build_pipeline(Path(kb), embedding, rerank)
+        report_dir: str = "reports", labels: str | None = None, candidates: int = 20) -> dict:
+    if not 1 <= k <= candidates:
+        raise ValueError("Require 1 <= k <= candidates")
+    data = json.loads((Path(labels) if labels else Path(__file__).with_name("dataset.json")).read_text())
+    pipe = build_pipeline(Path(kb), embedding, rerank, relative_ids=labels is not None)
+    known = {chunk.document_id for chunk in pipe.chunks.all(ORG)}
+    if not isinstance(data, list) or not data:
+        raise ValueError("Expected a non-empty list of labelled queries")
+    for item in data:
+        if (not isinstance(item, dict) or not isinstance(item.get("q"), str) or not item["q"].strip()
+                or not isinstance(item.get("relevant"), list) or not item["relevant"]
+                or any(not isinstance(doc, str) or doc not in known for doc in item["relevant"])):
+            raise ValueError("Every query requires text and a non-empty list of known relevant document IDs")
     modes: list[Mode] = ["sparse", "dense", "hybrid"]
     if rerank:
         modes.extend(["hybrid_rerank", "adaptive"])
@@ -78,7 +89,7 @@ def run(kb: str = "knowledge_base", embedding: str = "auto", rerank: bool = Fals
         rows, lat = [], []
         for item in data:
             t0 = time.perf_counter()
-            res = pipe.search(ORG, item["q"], mode=mode, top_k=20, candidates=20)
+            res = pipe.search(ORG, item["q"], mode=mode, top_k=candidates, candidates=candidates)
             lat.append((time.perf_counter() - t0) * 1e3)
             rows.append(metrics_at_k(dedupe_docs(res), set(item["relevant"]), k))
         agg = {m: round(statistics.mean(r[m] for r in rows), 4) for m in rows[0]}
@@ -100,5 +111,8 @@ if __name__ == "__main__":
     ap.add_argument("--embedding", default="auto", choices=["auto", "hashing", "sentence-transformers"])
     ap.add_argument("--rerank", action="store_true")
     ap.add_argument("-k", type=int, default=5)
+    ap.add_argument("--labels", help="JSON labels with corpus-relative paths")
+    ap.add_argument("--report-dir", default="reports")
+    ap.add_argument("--candidates", type=int, default=20)
     a = ap.parse_args()
-    run(a.kb, a.embedding, a.rerank, a.k)
+    run(a.kb, a.embedding, a.rerank, a.k, a.report_dir, a.labels, a.candidates)

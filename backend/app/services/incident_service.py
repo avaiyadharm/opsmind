@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,11 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import Conflict
-from app.models import Incident, IncidentEvent, IncidentEvidence, LogEntry, ProcessSnapshot, Server
+from app.models import AIOutbox, Incident, IncidentEvent, IncidentEvidence, LogEntry, ProcessSnapshot, Server
 from app.repositories import IncidentRepository
 from app.services.dependency_service import impact_for_server
 from app.services.events import Event, bus
-from app.workers.queue import AI_QUEUE, QueueFull, Task, TaskQueue
 
 log = logging.getLogger("opsmind.incidents")
 
@@ -72,36 +70,22 @@ async def add_event(session: AsyncSession, incident_id: str, kind: str, message:
     session.add(IncidentEvent(incident_id=incident_id, kind=kind, message=message, user_id=user_id, data=data))
 
 
-@dataclass
-class IncidentUpdate:
-    event: Event
-    diagnosis: Task | None
-
-    async def publish(self, queue: TaskQueue) -> None:
-        await bus.publish(self.event)
-        if self.diagnosis is not None:
-            try:
-                await queue.enqueue(self.diagnosis)
-            except QueueFull:
-                log.warning("Diagnosis queue is full for %s", self.diagnosis.key)
-
-
-async def _record_update(session: AsyncSession, queue: TaskQueue, inc: Incident, server: Server, kind: str,
-                         diagnose: bool, deferred: list[IncidentUpdate] | None) -> None:
-    task = Task("diagnose_incident", {"incident_id": inc.id}, priority=SEV_PRIORITY[inc.severity],
-                key=f"diagnose:{inc.id}:{inc.severity}", queue=AI_QUEUE) if diagnose else None
-    update = IncidentUpdate(Event(kind, inc.organization_id, _brief(inc, server), server.id), task)
+async def _record_update(session: AsyncSession, inc: Incident, server: Server, kind: str,
+                         diagnose: bool, deferred: list[Event] | None) -> None:
+    if diagnose:
+        session.add(AIOutbox(kind="diagnose_incident", resource_id=inc.id, priority=SEV_PRIORITY[inc.severity]))
+    event = Event(kind, inc.organization_id, _brief(inc, server), server.id)
     if deferred is None:
         await session.commit()
-        await update.publish(queue)
+        await bus.publish(event)
     else:
         await session.flush()
-        deferred.append(update)
+        deferred.append(event)
 
 
-async def record_anomaly(session: AsyncSession, queue: TaskQueue, server: Server, ts: datetime, score: float | None,
+async def record_anomaly(session: AsyncSession, server: Server, ts: datetime, score: float | None,
                          contributors: list[dict], model: str, rule: dict | None = None,
-                         deferred: list[IncidentUpdate] | None = None) -> Incident | None:
+                         deferred: list[Event] | None = None) -> Incident | None:
     """Create or update an incident for a confirmed anomaly. Group into an active incident
     for the same server within the grouping window instead of creating one per sample."""
     s = get_settings()
@@ -129,7 +113,7 @@ async def record_anomaly(session: AsyncSession, queue: TaskQueue, server: Server
         if escalated:
             await add_event(session, active.id, "escalated", f"Severity escalated {active.severity} → {new_sev}")
             active.severity = new_sev
-        await _record_update(session, queue, active, server, "incident.updated", escalated, deferred)
+        await _record_update(session, active, server, "incident.updated", escalated, deferred)
         return active
 
     fp = fingerprint(server.id, metrics_hit)
@@ -157,7 +141,7 @@ async def record_anomaly(session: AsyncSession, queue: TaskQueue, server: Server
     await collect_evidence(session, inc, server, ts, impacted, upstream)
     await add_event(session, inc.id, "detected", f"Incident opened by {model}", score=score,
                     impacted_services=impacted, recurrences=recurrences)
-    await _record_update(session, queue, inc, server, "incident.created", True, deferred)
+    await _record_update(session, inc, server, "incident.created", True, deferred)
     return inc
 
 

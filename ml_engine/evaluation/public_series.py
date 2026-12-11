@@ -27,7 +27,8 @@ def causal_features(values: pd.DataFrame) -> pd.DataFrame:
     ], axis=1)
 
 
-def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_forest", temporal: bool = False) -> dict:
+def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_forest", temporal: bool = False,
+              *, normal_calibration: bool = False) -> dict:
     a, b = data.train_end, data.validation_end
     features = causal_features(data.values) if temporal else data.values
     imputer = SimpleImputer(strategy="median", add_indicator=True)
@@ -50,7 +51,13 @@ def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_fo
     else:
         raise ValueError(f"Unknown detector {detector}")
     # Fixed operating point with no test-label tuning.
-    threshold = float(np.quantile(val_scores, 0.99))
+    calibration_scores = val_scores
+    if normal_calibration:
+        known_normal = data.labels.iloc[a:b].to_numpy() == 0
+        calibration_scores = val_scores[known_normal]
+        if len(calibration_scores) < 100:
+            raise ValueError("Normal-only calibration requires at least 100 normal validation observations")
+    threshold = float(np.quantile(calibration_scores, 0.99))
     pred = scores > threshold
     truth = data.labels.iloc[b:].to_numpy()
     results = evaluate(truth, pred, scores)
@@ -71,7 +78,8 @@ def benchmark(data: SeriesDataset, seed: int = 42, detector: str = "isolation_fo
     return {"dataset": data.source, "entity": data.entity, "protocol": data.protocol, "source": data.license_reference,
             "normalized_sha256": fingerprint, "features": list(features.columns), "rows": [a, b-a, len(test)],
             "seed": seed, "feature_set": "causal_temporal" if temporal else "native", "model": name, "threshold": threshold,
-            "calibration": "99th percentile of validation scores", "results": results}
+            "calibration": "99th percentile of labelled-normal validation scores" if normal_calibration else "99th percentile of validation scores",
+            "calibration_rows": len(calibration_scores), "results": results}
 
 
 def main() -> None:
@@ -82,8 +90,11 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--detector", choices=["isolation_forest", "robust_z"], default="isolation_forest")
     ap.add_argument("--temporal", action="store_true")
+    ap.add_argument("--normal-calibration", action="store_true")
     args = ap.parse_args()
-    print(json.dumps(benchmark(load(args.dataset, args.root, args.entity), args.seed, args.detector, args.temporal), indent=2))
+    result = benchmark(load(args.dataset, args.root, args.entity), args.seed, args.detector, args.temporal,
+                       normal_calibration=args.normal_calibration)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

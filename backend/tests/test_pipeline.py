@@ -170,3 +170,36 @@ async def test_retention_deletes_only_expired_rows(app_ctx):
         out = await apply_retention(s, app.state.container)
         assert out["metrics"] == 1 and out["logs"] == 1
         assert (await s.execute(select(func.count()).select_from(Metric))).scalar_one() == 1  # recent row kept
+
+
+async def test_diagnosis_intent_deduplicates_republished_jobs(app_ctx):
+    import asyncio
+
+    from app.database.session import get_sessionmaker
+    from app.models import AIDiagnosis, AIOutbox, Server
+    from app.services.incident_service import record_anomaly
+    from app.workers.outbox import dispatch_ai
+    from app.workers.runner import WorkerPool
+    from sqlalchemy import func, select
+
+    app, client = app_ctx
+    await register_and_login(client)
+    agent, _ = await register_agent(client)
+    c = app.state.container
+    async with get_sessionmaker()() as session:
+        server = await session.get(Server, agent["server_id"])
+        incident = await record_anomaly(session, server, datetime.now(UTC), 0.9,
+                                        [{"metric": "cpu", "deviation": 8.0}], "test")
+        assert (await c.queue.stats())["queued"] == 0
+        intent = (await session.scalars(select(AIOutbox).where(AIOutbox.resource_id == incident.id))).one()
+        assert intent.kind == "diagnose_incident"
+        assert await dispatch_ai(session, c) == 1
+        intent.published_at = None
+        await session.commit()
+        assert await dispatch_ai(session, c) == 1
+    first = await c.queue.dequeue()
+    second = await c.queue.dequeue()
+    pool = WorkerPool(c)
+    await asyncio.gather(pool.handle(first), pool.handle(second))
+    async with get_sessionmaker()() as session:
+        assert (await session.scalar(select(func.count()).select_from(AIDiagnosis))) == 1

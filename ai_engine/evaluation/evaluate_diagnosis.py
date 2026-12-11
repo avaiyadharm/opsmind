@@ -149,6 +149,29 @@ class FabricatingProvider(LLMProvider):
             "source_citations": ["D99"], "requires_human_review": False})
 
 
+def diagnosis_breakdown(rows: list[dict], provider_label: str | None) -> dict:
+    """Attribute end-to-end scores to the backend that actually authored the report."""
+    groups: dict[str, list[dict]] = {"configured_model": [], "fallback": [], "deterministic": []}
+    for row in rows:
+        if not row["detected"]:
+            continue
+        if row["llm_fallback"]:
+            group = "fallback"
+        elif provider_label is not None and row["model_used"] == provider_label:
+            group = "configured_model"
+        else:
+            group = "deterministic"
+        groups[group].append(row)
+    return {
+        key: {
+            "reports": len(group),
+            "top1_accuracy": round(statistics.mean(r["top1_correct"] for r in group), 4) if group else None,
+            "median_end_to_end_seconds": round(statistics.median(r["diagnosis_seconds"] for r in group), 2) if group else None,
+        }
+        for key, group in groups.items()
+    }
+
+
 async def evaluate(seeds: int, embedding: str, detector: str = "isolation_forest", provider: LLMProvider | None = None) -> dict:
     det_factory = lambda: OnlineAnomalyDetector.from_registry(ROOT / "artifacts/models", detector)  # noqa: E731
     rag = build_rag(embedding, poison=True)
@@ -250,6 +273,7 @@ async def evaluate(seeds: int, embedding: str, detector: str = "isolation_forest
         "generated_at": datetime.now(timezone.utc).isoformat(), "provider": provider.label if provider else "deterministic-rules",
         "embedding_model": rag.embedder.name, "detector": det.model_label, "seeds_per_scenario": seeds,
         "per_scenario": per,
+        "by_report_source": diagnosis_breakdown(rows, provider.label if provider else None),
         "overall": {
             "detection_rate": round(len(det_rows) / len(rows), 3),
             "mean_detection_delay_s": round(statistics.mean(r["delay_s"] for r in det_rows), 1) if det_rows else None,

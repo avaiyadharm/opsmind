@@ -6,12 +6,23 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, or_, select, update
 
 from app.api.dependencies import AdminDep, ContainerDep, SessionDep, UserDep
 from app.core.errors import Conflict, NotFound
 from app.core.security import hash_password
-from app.models import AlertRule, AnalysisOutbox, AuditLog, Membership, Organization, Server, User
+from app.models import (
+    AIOutbox,
+    AlertRule,
+    AnalysisOutbox,
+    AuditLog,
+    Incident,
+    KnowledgeDocument,
+    Membership,
+    Organization,
+    Server,
+    User,
+)
 from app.schemas.auth import InviteIn
 from app.schemas.incidents import AlertRuleIn, AlertRuleOut
 from app.services.audit import audit
@@ -134,6 +145,41 @@ async def audit_logs(user: AdminDep, session: SessionDep, page: int = Query(1, g
              "resource_id": a.resource_id, "timestamp": a.timestamp, "metadata": a.meta} for a in rows]
 
 
+def _ai_scope(org_id: str):
+    return or_(
+        and_(AIOutbox.kind == "index_document", exists().where(
+            KnowledgeDocument.id == AIOutbox.resource_id, KnowledgeDocument.organization_id == org_id)),
+        and_(AIOutbox.kind == "diagnose_incident", exists().where(
+            Incident.id == AIOutbox.resource_id, Incident.organization_id == org_id)),
+    )
+
+
+@router.post("/system/queue/ai/{job_id}/replay", status_code=202)
+async def replay_ai_job(job_id: str, user: AdminDep, session: SessionDep):
+    now = datetime.now(UTC)
+    statement = update(AIOutbox).where(
+        AIOutbox.id == job_id, _ai_scope(user.organization_id),
+        AIOutbox.failed_at.is_not(None), AIOutbox.completed_at.is_(None),
+    ).values(completed_at=now).returning(AIOutbox.kind, AIOutbox.resource_id, AIOutbox.priority)
+    original = (await session.execute(statement)).one_or_none()
+    if original is None:
+        raise NotFound("replayable AI job not found")
+    # A new identity fences delayed deliveries of the original failed job.
+    replacement = AIOutbox(kind=original.kind, resource_id=original.resource_id, priority=original.priority)
+    session.add(replacement)
+    if original.kind == "index_document":
+        await session.execute(update(KnowledgeDocument).where(
+            KnowledgeDocument.id == original.resource_id,
+            KnowledgeDocument.organization_id == user.organization_id,
+            KnowledgeDocument.processing_status == "failed",
+        ).values(processing_status="pending", error=None))
+    await session.flush()
+    audit(session, user.organization_id, user.id, "queue.ai.replay", "ai_outbox", job_id,
+          replacement_id=replacement.id)
+    await session.commit()
+    return {"id": replacement.id, "status": "pending"}
+
+
 @router.get("/system/queue")
 async def queue_status(user: AdminDep, session: SessionDep):
     scoped = select(AnalysisOutbox).join(Server, Server.id == AnalysisOutbox.server_id).where(
@@ -146,6 +192,15 @@ async def queue_status(user: AdminDep, session: SessionDep):
     dead_count = await session.scalar(failed.with_only_columns(func.count()))
     dead = (await session.scalars(failed.order_by(AnalysisOutbox.failed_at.desc()).limit(20))).all()
     age = max(0, int((datetime.now(UTC) - outstanding[1]).total_seconds())) if outstanding[1] else 0
-    return {"stats": {"outstanding": outstanding[0], "oldest_age_seconds": age, "dead": dead_count},
+    ai_jobs = select(AIOutbox).where(_ai_scope(user.organization_id))
+    ai_pending = await session.scalar(ai_jobs.with_only_columns(func.count()).where(
+        AIOutbox.completed_at.is_(None), AIOutbox.failed_at.is_(None)))
+    ai_failed = ai_jobs.where(AIOutbox.failed_at.is_not(None), AIOutbox.completed_at.is_(None))
+    ai_dead_count = await session.scalar(ai_failed.with_only_columns(func.count()))
+    ai_dead = (await session.scalars(ai_failed.order_by(AIOutbox.failed_at.desc()).limit(20))).all()
+    return {"stats": {"outstanding": outstanding[0], "oldest_age_seconds": age, "dead": dead_count,
+                      "ai_outstanding": ai_pending, "ai_dead": ai_dead_count},
             "dead_letters": [{"kind": "analyze_metrics", "key": f"analysis-outbox:{item.id}",
-                              "attempts": item.attempts, "error": item.last_error} for item in dead]}
+                              "attempts": item.attempts, "error": item.last_error} for item in dead]
+                            + [{"kind": item.kind, "key": f"ai-outbox:{item.id}", "attempts": item.attempts,
+                                "error": "AI job failed", "replay_id": item.id} for item in ai_dead]}

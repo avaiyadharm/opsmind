@@ -22,7 +22,7 @@ class SQLiteBuffer:
         self.max_rows = max_rows
         self.dropped = 0
         self._lock = threading.Lock()
-        self._conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        self._conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level="IMMEDIATE")
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute(
@@ -31,14 +31,17 @@ class SQLiteBuffer:
         )
 
     def put(self, event: dict[str, Any]) -> None:
+        payload = json.dumps(event, default=str)
         with self._lock:
-            self._conn.execute("INSERT OR IGNORE INTO outbox(event_id, payload) VALUES (?, ?)",
-                               (event["event_id"], json.dumps(event, default=str)))
-            (count,) = self._conn.execute("SELECT COUNT(*) FROM outbox").fetchone()
-            overflow = count - self.max_rows
-            if overflow > 0:
-                self._conn.execute("DELETE FROM outbox WHERE seq IN (SELECT seq FROM outbox ORDER BY seq LIMIT ?)", (overflow,))
-                self.dropped += overflow
+            with self._conn:
+                self._conn.execute("INSERT OR IGNORE INTO outbox(event_id, payload) VALUES (?, ?)",
+                                   (event["event_id"], payload))
+                (count,) = self._conn.execute("SELECT COUNT(*) FROM outbox").fetchone()
+                overflow = count - self.max_rows
+                if overflow > 0:
+                    self._conn.execute("DELETE FROM outbox WHERE seq IN (SELECT seq FROM outbox ORDER BY seq LIMIT ?)",
+                                       (overflow,))
+            self.dropped += max(0, overflow)
 
     def peek(self, limit: int) -> list[dict[str, Any]]:
         with self._lock:
@@ -48,7 +51,7 @@ class SQLiteBuffer:
     def ack(self, event_ids: list[str]) -> None:
         if not event_ids:
             return
-        with self._lock:
+        with self._lock, self._conn:
             self._conn.executemany("DELETE FROM outbox WHERE event_id = ?", [(e,) for e in event_ids])
 
     def __len__(self) -> int:

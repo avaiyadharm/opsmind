@@ -60,7 +60,7 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
     rules = (await session.execute(select(AlertRule).where(AlertRule.organization_id == server.organization_id,
                                                            AlertRule.enabled.is_(True)))).scalars().all()
     incidents = 0
-    updates: list[incident_service.IncidentUpdate] = []
+    updates: list[Event] = []
     events: list[Event] = []
     for m in rows:
         t0 = time.perf_counter()
@@ -76,14 +76,14 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
         # Only open incidents for confirmed AND explainable anomalies (at least one metric with
         # robust deviation >= 3); unexplained multivariate blips are recorded on the metric only.
         if res.confirmed and res.contributors:
-            if await incident_service.record_anomaly(session, c.queue, server, m.timestamp, res.score, res.contributors,
+            if await incident_service.record_anomaly(session, server, m.timestamp, res.score, res.contributors,
                                                      det.model_label, deferred=updates):
                 incidents += 1
         for r in rules:
             v = getattr(m, r.metric, None)
             if v is not None and OPS[r.condition](v, r.threshold) and await _sustained(session, server_id, r, m.timestamp):
                 await incident_service.record_anomaly(
-                    session, c.queue, server, m.timestamp, None,
+                    session, server, m.timestamp, None,
                     [{"metric": RULE_METRIC_GROUP[r.metric], "deviation": None, "rule": r.name, "value": v}],
                     f"alert rule '{r.name}'", rule={"name": r.name, "severity": r.severity,
                                                     "metric_group": RULE_METRIC_GROUP[r.metric]}, deferred=updates)
@@ -97,7 +97,7 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
     for event in events:
         await bus.publish(event)
     for update in updates:
-        await update.publish(c.queue)
+        await bus.publish(update)
     return incidents
 
 
@@ -119,7 +119,7 @@ async def check_heartbeats(session: AsyncSession, c: Container) -> int:
         await bus.publish(Event("server.status", s.organization_id, {"server_id": s.id, "status": "offline",
                                                                      "hostname": s.hostname}, s.id))
         await incident_service.record_anomaly(
-            session, c.queue, s, datetime.now(UTC), float(c.settings.heartbeat_timeout_seconds),
+            session, s, datetime.now(UTC), float(c.settings.heartbeat_timeout_seconds),
             [{"metric": "telemetry_gap", "deviation": None}], "heartbeat monitor",
             rule={"name": "Missing heartbeat", "severity": "high" if s.importance >= 2 else "medium",
                   "metric_group": "telemetry_gap"})

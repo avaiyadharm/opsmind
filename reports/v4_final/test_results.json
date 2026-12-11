@@ -1,0 +1,42 @@
+{
+  "full_python_suite": {
+    "passed": 158,
+    "skipped": 6,
+    "coverage_percent": 82
+  },
+  "postgres_redis": {
+    "passed": 46,
+    "schema": "0009",
+    "scope": "PostgreSQL migrations, Redis and service tests before the late-delivery regression test"
+  },
+  "focused_diagnosis_replay": {
+    "passed": 1
+  },
+  "lint_and_typecheck": {
+    "ruff": true,
+    "mypy": true,
+    "eslint": true,
+    "typescript": true
+  },
+  "frontend_production_build": true,
+  "hosted_baseline_ci": {
+    "run_id": 48707427068,
+    "conclusion": "success"
+  },
+  "browser_suite": {
+    "passed": 7,
+    "data": "simulated",
+    "provider": "deterministic",
+    "embeddings": "hashing"
+  },
+  "python_audit_policy": {
+    "documented_exceptions": 29,
+    "blocks_new_findings": true,
+    "blocks_expired_exceptions": true
+  },
+  "demo_capture": {
+    "passed": 1,
+    "screenshots": 8,
+    "data": "simulated"
+  }
+}

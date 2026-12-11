@@ -135,3 +135,23 @@ def test_procfs_cpu_collector_reports_on_first_tick(tmp_path, monkeypatch):
     out = c.collect()
     assert out["source"] == "procfs" and out["usage"] == pytest.approx(53.33, abs=0.01)
     assert len(out["per_core"]) == 2 and out["ctx_switches_per_sec"] is not None
+
+
+def test_agent_buffer_rolls_back_insert_if_pruning_fails(tmp_path):
+    import sqlite3
+
+    from agent.buffering.sqlite_buffer import SQLiteBuffer
+
+    path = tmp_path / "outbox.db"
+    buffer = SQLiteBuffer(path, max_rows=1)
+    try:
+        buffer.put({"event_id": "first"})
+        with sqlite3.connect(path) as conn:
+            conn.execute("CREATE TRIGGER simulate_failure BEFORE DELETE ON outbox "
+                         "BEGIN SELECT RAISE(ABORT, 'simulated prune failure'); END")
+        with pytest.raises(sqlite3.IntegrityError, match="simulated prune failure"):
+            buffer.put({"event_id": "second"})
+        assert buffer.peek(10) == [{"event_id": "first"}]
+        assert buffer.dropped == 0
+    finally:
+        buffer.close()

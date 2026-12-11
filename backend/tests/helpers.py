@@ -49,7 +49,7 @@ async def register_agent(
 async def drain(app: Any, max_rounds: int = 200) -> int:
     """Run queued background tasks synchronously (deterministic tests)."""
     from app.database.session import get_sessionmaker
-    from app.workers.outbox import dispatch
+    from app.workers.outbox import dispatch, dispatch_ai
     from app.workers.runner import WorkerPool
 
     c = app.state.container
@@ -58,6 +58,7 @@ async def drain(app: Any, max_rounds: int = 200) -> int:
     for _ in range(max_rounds):
         async with get_sessionmaker()() as session:
             await dispatch(session, c)
+            await dispatch_ai(session, c)
         t = await c.queue.dequeue(timeout=0.01)
         if t is None:
             break
