@@ -32,3 +32,6 @@ th, td { border-bottom: 1px solid #29334a; padding: 8px 5px; overflow-wrap: anyw
 li { margin: 6px 0; overflow-wrap: anywhere; }
 footer { text-align: center; margin: 36px 16px; }
 @media (max-width: 650px) { .columns { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+
+.brand { display: inline-flex; align-items: center; }
+.brand img { border-radius: 6px; }

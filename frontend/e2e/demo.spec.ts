@@ -7,7 +7,7 @@ test("explore a scenario, evidence, and model results without an account", async
   const unexpected: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
-    if (request.method() !== "GET" || !["/", "/demo.js", "/demo.css", "/snapshot.json"].includes(pathname)) {
+    if (request.method() !== "GET" || !["/", "/demo.js", "/demo.css", "/snapshot.json", "/opsmind-logo.png", "/icon.png"].includes(pathname)) {
       unexpected.push(pathname);
     }
   });

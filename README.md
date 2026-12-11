@@ -1,4 +1,4 @@
-<h1 align="center">OpsMind</h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/opsmind-logo-white.png"><img src="frontend/public/opsmind-logo-black.png" alt="OpsMind" width="374"></picture></h1>
 <p align="center"><strong>AI-Powered Infrastructure Intelligence Platform</strong></p>
 <p align="center">Collect host telemetry, detect anomalies, and investigate incidents with cited evidence.</p>
 

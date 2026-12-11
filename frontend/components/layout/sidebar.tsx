@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, BellRing, Bot, BookOpen, BrainCircuit, Cpu, LayoutDashboard, LineChart, Network, ScrollText, Server, Settings, Siren } from "lucide-react";
+import { OpsMindLogo } from "@/components/layout/opsmind-logo";
+import { BellRing, Bot, BookOpen, BrainCircuit, Cpu, LayoutDashboard, LineChart, Network, ScrollText, Server, Settings, Siren } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -26,10 +27,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex h-full flex-col gap-0.5 p-3" aria-label="Main">
       <Link href="/overview" className="mb-4 flex items-center gap-2 px-2 py-1" onClick={onNavigate}>
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-primary to-violet text-white">
-          <Activity className="size-4" />
-        </div>
-        <span className="font-semibold tracking-tight">OpsMind</span>
+        <OpsMindLogo />
       </Link>
       {NAV.map(({ href, label, icon: Icon }) => {
         const active = path === href || path.startsWith(`${href}/`);
