@@ -37,7 +37,7 @@ class BM25Index:
         N = len(self.ids)
         return math.log(1 + (N - n + 0.5) / (n + 0.5))
 
-    def search(self, query: str, top_k: int = 20) -> list[tuple[str, float]]:
+    def search(self, query: str, top_k: int = 20, allowed: set[str] | None = None) -> list[tuple[str, float]]:
         if not self.ids:
             return []
         scores: dict[int, float] = defaultdict(float)
@@ -47,6 +47,8 @@ class BM25Index:
                 continue
             idf = self.idf(t)
             for idx, tf in plist:
+                if allowed is not None and self.ids[idx] not in allowed:
+                    continue
                 dl = self.doc_len[idx]
                 denom = tf + self.k1 * (1 - self.b + self.b * dl / (self.avgdl or 1))
                 scores[idx] += idf * tf * (self.k1 + 1) / denom

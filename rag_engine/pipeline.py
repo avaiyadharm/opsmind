@@ -19,7 +19,7 @@ from rag_engine.retrieval.fusion import reciprocal_rank_fusion
 from rag_engine.retrieval.vector_store import QdrantVectorStore
 
 log = logging.getLogger("opsmind.rag")
-Mode = Literal["sparse", "dense", "hybrid", "hybrid_rerank"]
+Mode = Literal["sparse", "dense", "hybrid", "hybrid_rerank", "adaptive"]
 
 
 @dataclass
@@ -75,7 +75,8 @@ class InMemoryChunkStore:
         return self._chunks.get(organization_id, {}).get(chunk_id)
 
     def all(self, organization_id: str) -> list[ChunkRecord]:
-        return list(self._chunks.get(organization_id, {}).values())
+        with self._lock:
+            return list(self._chunks.get(organization_id, {}).values())
 
     def bm25(self, organization_id: str) -> BM25Index:
         with self._lock:
@@ -86,16 +87,13 @@ class InMemoryChunkStore:
                 self._bm25[organization_id] = idx
             return idx
 
-    def loaded(self, organization_id: str) -> bool:
-        return organization_id in self._chunks
-
 
 class RAGPipeline:
     def __init__(self, embedder: Embedder, store: QdrantVectorStore, chunks: InMemoryChunkStore | None = None,
                  reranker=None) -> None:
         self.embedder, self.store, self.reranker = embedder, store, reranker
         self.chunks = chunks or InMemoryChunkStore()
-        self.last_timings: dict[str, float] = {}
+
 
     # ---------------- indexing
     def index(self, records: list[ChunkRecord]) -> None:
@@ -108,17 +106,25 @@ class RAGPipeline:
         self.chunks.add(records)
 
     def delete_document(self, organization_id: str, document_id: str) -> None:
-        self.store.delete_document(document_id)
+        self.store.delete_document(document_id, organization_id)
         self.chunks.remove_document(organization_id, document_id)
 
     # ---------------- retrieval
     def search(self, organization_id: str, query: str, mode: Mode = "hybrid", top_k: int = 5,
                candidates: int = 20, document_types: list[str] | None = None) -> list[RetrievedChunk]:
+        hits, _ = self.search_with_timings(organization_id, query, mode, top_k, candidates, document_types)
+        return hits
+
+    def search_with_timings(self, organization_id: str, query: str, mode: Mode = "hybrid", top_k: int = 5,
+                            candidates: int = 20, document_types: list[str] | None = None
+                            ) -> tuple[list[RetrievedChunk], dict[str, float]]:
         t0 = time.perf_counter()
         sparse: list[str] = []
         dense: list[str] = []
         if mode != "dense":
-            sparse = [cid for cid, _ in self.chunks.bm25(organization_id).search(query, candidates)]
+            allowed = ({c.id for c in self.chunks.all(organization_id) if c.document_type in document_types}
+                       if document_types else None)
+            sparse = [cid for cid, _ in self.chunks.bm25(organization_id).search(query, candidates, allowed)]
         t1 = time.perf_counter()
         if mode != "sparse":
             try:
@@ -143,11 +149,15 @@ class RAGPipeline:
             results.append(RetrievedChunk(rec, score, {k: v[cid] for k, v in ranks.items() if cid in v}))
             if len(results) >= candidates:
                 break
-        if mode == "hybrid_rerank" and self.reranker is not None and results:
+        # A shared leading chunk provides a cheap agreement signal. Divergent
+        # rankings are the queries for which the optional cross-encoder can help.
+        agree = bool(sparse and dense and sparse[0] == dense[0])
+        reranked = self.reranker is not None and bool(results) and (mode == "hybrid_rerank" or (mode == "adaptive" and not agree))
+        if reranked:
             order = self.reranker.rerank(query, [(r.chunk.id, r.chunk.text) for r in results], top_k)
             by_id = {r.chunk.id: r for r in results}
             results = [RetrievedChunk(by_id[c].chunk, s, by_id[c].ranks) for c, s in order]
         t3 = time.perf_counter()
-        self.last_timings = {"sparse_ms": (t1 - t0) * 1e3, "dense_ms": (t2 - t1) * 1e3, "fuse_rerank_ms": (t3 - t2) * 1e3,
+        timings = {"sparse_ms": (t1 - t0) * 1e3, "dense_ms": (t2 - t1) * 1e3, "fuse_rerank_ms": (t3 - t2) * 1e3,
                              "total_ms": (t3 - t0) * 1e3}
-        return results[:top_k]
+        return results[:top_k], timings

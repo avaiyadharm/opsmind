@@ -13,16 +13,15 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
 from ml_engine.anomaly_detection import AnomalyDetectionStrategy, ZScoreStrategy
 from ml_engine.features.engineering import FEATURES, LONG, SHORT
-from ml_engine.features.online_features import latest_features
+from ml_engine.features.online_features import latest_features, timestamp_seconds
 from ml_engine.features.windows import RingBuffer
 from ml_engine.registry import ModelRegistry
 from ml_engine.trend import TrendDetector
@@ -68,7 +67,8 @@ class OnlineAnomalyDetector:
         self.history = history
         self._buffers: dict[str, RingBuffer[dict]] = {}
         self._streak: dict[str, int] = {}
-        self._lock = threading.Lock()
+        self._locks = [threading.Lock() for _ in range(32)]
+        self._latest: dict[str, float] = {}
         self.calibration_samples, self.host_quantile, self.recalibrate_every = calibration_samples, host_quantile, recalibrate_every
         self.sustained = sustained
         self._pending: dict[str, list[float]] = {}
@@ -77,6 +77,15 @@ class OnlineAnomalyDetector:
         self._host_thr: dict[str, float] = {}
         # slow-leak detector running alongside the point-anomaly model (None disables it)
         self.trend = trend
+    def reset_host(self, server_id: str) -> None:
+        """An aborted analysis transaction must not advance the live model."""
+        with self._locks[hash(server_id) % len(self._locks)]:
+            for mapping in (self._buffers, self._latest, self._streak, self._scores,
+                            self._seen, self._host_thr, self._pending):
+                mapping.pop(server_id, None)
+            if self.trend is not None:
+                self.trend.reset_host(server_id)
+
     def host_threshold(self, server_id: str) -> float:
         return self._host_thr.get(server_id, float(self.strategy.threshold or 0.0))
 
@@ -88,7 +97,8 @@ class OnlineAnomalyDetector:
         if server_id not in self._host_thr:  # warm-up: learn everything
             buf.append(score)
         elif flagged:
-            pending.append(score)  # decide when the run ends
+            if len(pending) < self.sustained:
+                pending.append(score)  # a full list already marks the entire run for discard
         else:
             if len(pending) < self.sustained:
                 for p in pending:
@@ -134,33 +144,41 @@ class OnlineAnomalyDetector:
         return cls(z, "zscore:untrained-baseline", min_consecutive, trend=TrendDetector() if trend else None)
 
     def observe(self, server_id: str, row: dict[str, Any]) -> AnomalyResult | None:
-        """row: timestamp + RAW_COLUMNS. Returns None during warm-up (< SHORT samples)."""
-        with self._lock:
-            buf = self._buffers.setdefault(server_id, RingBuffer(self.history))
-            buf.append(row)
-            rows = buf.to_list()
+        """Advance once per increasing timestamp. Late rows remain available in storage."""
+        with self._locks[hash(server_id) % len(self._locks)]:
+            t = timestamp_seconds(row["timestamp"])
+            if not np.isfinite(t) or t <= self._latest.get(server_id, float("-inf")):
+                return None
+            self._latest[server_id] = t
+            return self._observe_ordered(server_id, row, t)
+
+    def _observe_ordered(self, server_id: str, row: dict[str, Any], epoch: float) -> AnomalyResult | None:
+        buf = self._buffers.setdefault(server_id, RingBuffer(self.history))
+        buf.append(row)
+        rows = buf.to_list()
         if len(rows) < SHORT:
             return None
         x = latest_features(rows)  # NumPy fast path, verified equal to build_features(clean(df))
-        ts = max(pd.Timestamp(r["timestamp"]) for r in rows)
+        ts = datetime.fromtimestamp(epoch, UTC)
         score = float(self.strategy.score(x.reshape(1, -1))[0])
-        with self._lock:
-            thr = self.host_threshold(server_id)
-            model_anom = score >= thr
-            trends = self.trend.observe(server_id, rows[-1]) if self.trend is not None else []
-            is_anom = model_anom or bool(trends)
-            self._streak[server_id] = self._streak.get(server_id, 0) + 1 if is_anom else 0
-            confirmed = self._streak[server_id] >= self.min_consecutive
-            self._update_baseline(server_id, score, model_anom)
+        thr = self.host_threshold(server_id)
+        model_anom = score >= thr
+        trends = self.trend.observe(server_id, rows[-1]) if self.trend is not None else []
+        is_anom = model_anom or bool(trends)
+        self._streak[server_id] = self._streak.get(server_id, 0) + 1 if is_anom else 0
+        confirmed = self._streak[server_id] >= self.min_consecutive
+        self._update_baseline(server_id, score, model_anom)
         contributors = self.strategy.explain(x) if model_anom else []
         for t in trends:  # deviation normalised so the firing floor maps to 3 (the reporting cut-off)
             floor = self.trend.floor(server_id, t.metric) if self.trend is not None else 1.0
             dev = round(3 * t.rise / max(floor, 1e-9), 2)
             c: dict[str, Any] = {"metric": t.metric, "deviation": dev, "detector": "trend",
-                                 "rise_pct_points": t.rise, "slope_per_min": t.slope_per_min, "r2": t.r2}
+                                 "rise_pct_points": t.rise, "slope_per_min": t.slope_per_min, "r2": t.r2,
+                                 "elapsed_seconds": t.elapsed_seconds, "max_interval_seconds": t.max_interval_seconds,
+                                 "observations": t.observations}
             same = [k for k in contributors if k["metric"] == t.metric]
             if not same or max(float(k.get("deviation") or 0) for k in same) < dev:
                 contributors = [k for k in contributors if k["metric"] != t.metric] + [c]  # one entry per metric
         contributors.sort(key=lambda c: -(c.get("deviation") or 0))
-        return AnomalyResult(server_id, ts.to_pydatetime(), score, thr, is_anom, confirmed, contributors,
+        return AnomalyResult(server_id, ts, score, thr, is_anom, confirmed, contributors,
                              self.model_label + ("+trend" if trends else ""))

@@ -205,3 +205,55 @@ def test_assistant_citation_check():
     assert info["unknown_citations"] == ["P9"] and "[P9?]" in text and not info["uncited_answer"]
     text, info = check_citations("Fine [P1].", {"P1"})
     assert text == "Fine [P1]." and info["cited"] == 1
+
+
+async def test_assistant_checks_claim_text_type_and_source():
+    from ai_engine.assistant import Assistant
+    from rag_engine.generation.context import EvidenceItem
+
+    async def gather(*_):
+        return [
+            EvidenceItem("M1", "metric", "Current telemetry", "web-01 CPU 29% on Dec 3"),
+            EvidenceItem("H1", "incident", "Past outage", "Redis restart was identified as the cause"),
+        ], [], []
+
+    claims = [
+        {"claim": "web-01 CPU 29% on Dec 3", "claim_type": "observation", "supporting_evidence_ids": ["M1"]},
+        {"claim": "web-01 CPU 92% on Dec 3", "claim_type": "observation", "supporting_evidence_ids": ["M1"]},
+        {"claim": "Redis restart was identified as the cause", "claim_type": "observation", "supporting_evidence_ids": ["H1"]},
+        {"claim": "Redis restart caused today's spike", "claim_type": "hypothesis", "supporting_evidence_ids": ["H1"]},
+        {"claim": "The workload may have changed", "claim_type": "hypothesis",
+         "supporting_evidence_ids": ["M1"], "contradictory_evidence_ids": ["H1"]},
+    ]
+    provider = ScriptedProvider([json.dumps({"claims": claims})])
+    assistant = Assistant(provider, ToolRegistry([], max_calls=1))
+    assistant._gather = gather
+    answer = await assistant.ask("What happened?")
+    assert "CPU 29%" in answer.answer and "CPU 92%" not in answer.answer
+    assert "Redis restart" not in answer.answer
+    assert "Unverified hypothesis" in answer.answer and "Possible counterevidence [H1]" in answer.answer
+    assert [c["status"] for c in answer.trace[-1]["claims"]] == [
+        "source_excerpt", "rejected", "rejected", "rejected", "unverified",
+    ]
+
+
+async def test_hybrid_routing_uses_rules_only_for_current_corroboration():
+    provider = ScriptedProvider([ProviderError("offline")])
+    engine = DiagnosisEngine(provider, hybrid_routing=True)
+    ready = await engine.run(ctx(log_signatures=[]))
+    assert ready.model_name == "deterministic-rules" and not ready.used_fallback
+    assert not provider.calls
+    ambiguous = await engine.run(ctx(log_signatures=[], processes=[]))
+    assert ambiguous.used_fallback and len(provider.calls) == 1
+
+
+async def test_historical_evidence_cannot_verify_current_incident_hypothesis():
+    from ai_engine.diagnosis import verify
+    from rag_engine.generation.context import EvidenceItem
+
+    report = DiagnosisReport.model_validate({"incident_summary": "CPU alert", "potential_root_causes": [
+        {"cause": "Database replication is lagging", "supporting_evidence": ["H1"], "confidence": "high"},
+    ]})
+    verify(report, [EvidenceItem("H1", "incident", "Prior outage", "A prior event involved database replication")], ctx())
+    cause = report.potential_root_causes[0]
+    assert not cause.verified and cause.confidence == "low"

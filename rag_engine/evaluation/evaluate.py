@@ -16,12 +16,11 @@ import math
 import statistics
 import time
 from pathlib import Path
-from typing import Literal
 
 from rag_engine.chunking.chunker import chunk_pages
 from rag_engine.embeddings.embedders import create_embedder
 from rag_engine.loaders.loaders import load
-from rag_engine.pipeline import ChunkRecord, RAGPipeline
+from rag_engine.pipeline import ChunkRecord, Mode, RAGPipeline
 from rag_engine.retrieval.vector_store import QdrantVectorStore
 
 ORG = "eval-org"
@@ -70,9 +69,9 @@ def run(kb: str = "knowledge_base", embedding: str = "auto", rerank: bool = Fals
         report_dir: str = "reports") -> dict:
     data = json.loads(Path(__file__).with_name("dataset.json").read_text())
     pipe = build_pipeline(Path(kb), embedding, rerank)
-    modes: list[Literal["sparse", "dense", "hybrid", "hybrid_rerank"]] = ["sparse", "dense", "hybrid"]
+    modes: list[Mode] = ["sparse", "dense", "hybrid"]
     if rerank:
-        modes.append("hybrid_rerank")
+        modes.extend(["hybrid_rerank", "adaptive"])
     out: dict = {"embedding_model": pipe.embedder.name, "reranker": getattr(pipe.reranker, "name", None),
                  "queries": len(data), "k": k, "chunks_indexed": len(pipe.chunks.all(ORG)), "results": {}}
     for mode in modes:

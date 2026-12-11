@@ -1,0 +1,40 @@
+{
+  "full_local_regression": {
+    "passed": 148,
+    "skipped": 6,
+    "coverage_percent": 82,
+    "scope": "Run before the final label utility and outbox retention migration"
+  },
+  "final_outbox_and_dataset_tests": {
+    "passed": 12,
+    "includes_end_to_end_trace_propagation": true
+  },
+  "final_postgres_redis_integration": {
+    "passed": 42,
+    "migration": "0008"
+  },
+  "playwright": {
+    "passed": 6,
+    "same_origin_websocket": true
+  },
+  "screenshot_capture": {
+    "passed": 1,
+    "screenshots": 8
+  },
+  "frontend_checks": [
+    "lint",
+    "format",
+    "typecheck",
+    "production build"
+  ],
+  "python_checks": [
+    "ruff",
+    "mypy"
+  ],
+  "ci_workflow": "Actionlint passed locally",
+  "container_backend": "Built locally and applied packaged migrations on temporary SQLite",
+  "local_compose": {
+    "healthy_services": 7,
+    "ready_and_login": "passed"
+  }
+}

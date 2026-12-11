@@ -3,11 +3,13 @@
 FROM python:3.11.11-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
-COPY requirements.txt requirements-dl.txt ./
+COPY requirements.txt requirements-dl.txt requirements-observability.txt ./
 ARG WITH_DL=false
+ARG WITH_OBSERVABILITY=false
 # CPU-only torch wheels keep the image small enough for laptops
 RUN python -m venv /venv && /venv/bin/pip install -r requirements.txt && \
-    if [ "$WITH_DL" = "true" ]; then /venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dl.txt; fi
+    if [ "$WITH_DL" = "true" ]; then /venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dl.txt; fi && \
+    if [ "$WITH_OBSERVABILITY" = "true" ]; then /venv/bin/pip install -r requirements-observability.txt; fi
 
 FROM python:3.11.11-slim
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/backend:/app

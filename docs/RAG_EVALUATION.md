@@ -84,3 +84,7 @@ the download or API cost). Only one small model and 15 scenario runs were evalua
 
 Performance note: Ollama defaulted to 16 threads in a 6-CPU container and generated 1.7–3.5 tokens/s; setting
 `num_thread` to the CPU limit gave 17.4 tokens/s (`OPSMIND_LLM_NUM_THREADS`).
+
+## V2 adaptive reranking experiment
+
+The adaptive mode calls the same cross-encoder only when BM25 and semantic retrieval disagree on the leading candidate. On the existing 30-question benchmark, both reranking modes returned Recall@5 and MRR of 1.00. Median latency was about 727 ms for adaptive and 830 ms for full reranking in the same run. Hybrid RRF without reranking returned Recall@5 of 1.00 and median latency of 19 ms. See [raw results](../reports/v2_final/rag_evaluation_minilm.json). These queries were authored for this corpus. An independently graded evaluation remains open.

@@ -1,0 +1,50 @@
+{
+  "synthetic": {
+    "regular": {
+      "streams": 20,
+      "streams_with_signal": 20,
+      "mean_delay_seconds": 91.0,
+      "slope_mae_points_per_min": 0.013
+    },
+    "irregular": {
+      "streams": 20,
+      "streams_with_signal": 20,
+      "mean_delay_seconds": 94.23,
+      "slope_mae_points_per_min": 0.0162
+    },
+    "interrupted": {
+      "streams": 20,
+      "streams_with_signal": 0,
+      "mean_delay_seconds": null,
+      "slope_mae_points_per_min": null
+    },
+    "temporary_spike": {
+      "streams": 20,
+      "streams_with_signal": 0,
+      "mean_delay_seconds": null,
+      "slope_mae_points_per_min": null
+    },
+    "flat": {
+      "streams": 20,
+      "streams_with_signal": 0,
+      "mean_delay_seconds": null,
+      "slope_mae_points_per_min": null
+    },
+    "recovery": {
+      "streams": 20,
+      "streams_with_signal": 0,
+      "mean_delay_seconds": null,
+      "slope_mae_points_per_min": null
+    }
+  },
+  "seeds": [
+    7000,
+    7019
+  ],
+  "detector": "trend-only, default parameters",
+  "existing_telemetry": {
+    "rows": 653,
+    "trend_episodes": 0,
+    "labels": "unreviewed"
+  }
+}

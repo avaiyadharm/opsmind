@@ -29,6 +29,8 @@ class Container:
     _detector: Any = None
     _rag: Any = None
     _rag_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    knowledge_cache_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    tracer_provider: Any = None
     provider: Any = None
     provider_error: str | None = None
     notifier: Any = None

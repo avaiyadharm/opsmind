@@ -1,0 +1,45 @@
+{
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "queries": 30,
+  "k": 5,
+  "chunks_indexed": 50,
+  "results": {
+    "sparse": {
+      "recall": 0.9833,
+      "precision": 0.28,
+      "mrr": 0.9667,
+      "ndcg": 0.9542,
+      "hit_rate": 1.0,
+      "latency_ms_p50": 0.07,
+      "latency_ms_p95": 0.12
+    },
+    "dense": {
+      "recall": 1.0,
+      "precision": 0.2867,
+      "mrr": 0.9667,
+      "ndcg": 0.9727,
+      "hit_rate": 1.0,
+      "latency_ms_p50": 17.06,
+      "latency_ms_p95": 21.31
+    },
+    "hybrid": {
+      "recall": 1.0,
+      "precision": 0.2867,
+      "mrr": 0.9833,
+      "ndcg": 0.9797,
+      "hit_rate": 1.0,
+      "latency_ms_p50": 24.66,
+      "latency_ms_p95": 55.65
+    },
+    "hybrid_rerank": {
+      "recall": 1.0,
+      "precision": 0.2867,
+      "mrr": 1.0,
+      "ndcg": 0.9946,
+      "hit_rate": 1.0,
+      "latency_ms_p50": 642.14,
+      "latency_ms_p95": 903.93
+    }
+  }
+}

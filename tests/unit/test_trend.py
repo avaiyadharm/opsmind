@@ -57,3 +57,28 @@ def test_online_detector_reports_trend_contributor():
             break
     assert res.confirmed and res.contributors[0]["metric"] == "memory" and res.contributors[0]["detector"] == "trend"
     assert len({c["metric"] for c in res.contributors}) == len(res.contributors)  # one entry per metric
+
+
+def test_irregular_clock_records_elapsed_and_excludes_disconnect():
+    det = TrendDetector(window=5, min_rise=1.0, warmup=0)
+    for t in [0, 4, 9, 13, 20]:
+        signals = det.observe("host", {"timestamp": t, "disk_usage": 40 + t / 10})
+    assert len(signals) == 1
+    signal = signals[0]
+    assert (signal.slope_per_min, signal.elapsed_seconds, signal.max_interval_seconds) == (6.0, 20.0, 7.0)
+    assert not det.observe("host", {"timestamp": 500, "disk_usage": 60})
+    assert not det.observe("host", {"timestamp": 10, "disk_usage": 90})
+
+
+def test_online_replay_keeps_debounce_and_pending_state_bounded():
+    det = OnlineAnomalyDetector.untrained_baseline(min_consecutive=2)
+    det.calibration_samples = 12
+    for row in rows([40.0] * 80):
+        det.observe("host", row)
+    for i in range(1000):
+        det._update_baseline("host", 99, True)
+    assert len(det._pending["host"]) == det.sustained
+    streak = det._streak["host"]
+    for row in rows([99.0, 99.0]):
+        assert det.observe("host", row) is None
+    assert det._streak["host"] == streak

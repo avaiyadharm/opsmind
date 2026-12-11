@@ -14,6 +14,7 @@ All results are measured on this machine and written to reports/benchmarks.{json
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
@@ -136,6 +137,7 @@ async def bench_100_agents_http(n_agents: int = 100, rounds: int = 3) -> dict:
         os.environ["OPSMIND_MODEL_DIR"] = str(Path(td) / "models")
         os.environ["OPSMIND_RATE_LIMIT_PER_MINUTE"] = "100000"
         os.environ["OPSMIND_RUN_WORKERS_INPROCESS"] = "false"
+        os.environ["OPSMIND_REDIS_URL"] = ""
 
         from app.analysis_reset import reset_state
         from app.core.config import get_settings
@@ -277,6 +279,22 @@ def to_markdown(r: dict) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "reports")
+    parser.add_argument("--ingest-only", action="store_true", help="Run the 100-agent isolated ingestion and detection baseline")
+    args = parser.parse_args()
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    if args.ingest_only:
+        result = {
+            "engine": "SQLite",
+            "workers_enabled": False,
+            "rounds": 3,
+            "ingestion": asyncio.run(bench_100_agents_http(n_agents=100, rounds=3)),
+            "cpu_spike": bench_detection_delay(),
+        }
+        (out / "system_metrics.json").write_text(json.dumps(result, indent=2) + "\n")
+        return
     hw = {
         "platform": platform.platform(),
         "python": platform.python_version(),

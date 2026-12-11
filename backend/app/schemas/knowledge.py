@@ -34,7 +34,7 @@ class ChunkOut(ORM):
 
 class SearchIn(BaseModel):
     query: str = Field(min_length=2, max_length=1000)
-    mode: Literal["sparse", "dense", "hybrid", "hybrid_rerank"] = "hybrid"
+    mode: Literal["sparse", "dense", "hybrid", "hybrid_rerank", "adaptive"] = "hybrid"
     top_k: int = Field(5, ge=1, le=20)
     document_types: list[str] | None = None
 

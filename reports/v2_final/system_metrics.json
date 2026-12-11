@@ -1,0 +1,21 @@
+{
+  "engine": "SQLite",
+  "workers_enabled": false,
+  "rounds": 3,
+  "ingestion": {
+    "simulated_agents": 100,
+    "rounds": 3,
+    "total_requests": 300,
+    "errors": 0,
+    "total_seconds": 5.94,
+    "throughput_req_per_sec": 50.5,
+    "latency_p50_ms": 1104.23,
+    "latency_p95_ms": 1832.09,
+    "latency_max_ms": 2047.94
+  },
+  "cpu_spike": {
+    "samples_to_confirm": 2,
+    "delay_seconds_at_5s_interval": 10,
+    "min_consecutive": 2
+  }
+}

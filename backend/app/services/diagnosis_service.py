@@ -82,7 +82,8 @@ async def diagnose(session: AsyncSession, c: Container, incident_id: str, org_id
             return []  # vector DB / embedder failure -> diagnose without documents
 
     t0 = time.perf_counter()
-    engine = DiagnosisEngine(c.provider, retriever, c.settings.context_token_budget, c.settings.llm_timeout_seconds + 30)
+    engine = DiagnosisEngine(c.provider, retriever, c.settings.context_token_budget, c.settings.llm_timeout_seconds + 30,
+                             hybrid_routing=c.settings.llm_hybrid_routing)
     result = await engine.run(ctx)
     metrics.observe("diagnosis_seconds", time.perf_counter() - t0, model=result.model_name)
     r = result.report
@@ -131,9 +132,11 @@ def build_assistant(session: AsyncSession, c: Container, org_id: str) -> Assista
                                    f"snapshot={ts}", 1) for p in procs]
         return items
 
-    async def recent_incidents() -> list[EvidenceItem]:
-        rows = (await session.execute(select(Incident).where(Incident.organization_id == org_id)
-                                      .order_by(Incident.detected_at.desc()).limit(6))).scalars().all()
+    async def recent_incidents(server_id: str | None = None) -> list[EvidenceItem]:
+        query = select(Incident).where(Incident.organization_id == org_id)
+        if server_id:
+            query = query.where(Incident.server_id == server_id)
+        rows = (await session.scalars(query.order_by(Incident.detected_at.desc()).limit(6))).all()
         out = []
         for i in rows:
             d = (await session.execute(select(AIDiagnosis.summary).where(AIDiagnosis.incident_id == i.id)
@@ -143,12 +146,16 @@ def build_assistant(session: AsyncSession, c: Container, org_id: str) -> Assista
                                     + (f" diagnosis={d[:300]}" if d else ""), 1))
         return out
 
-    async def log_signatures(query: str) -> list[EvidenceItem]:
-        rows = (await session.execute(
+    async def log_signatures(query: str, server_id: str | None = None) -> list[EvidenceItem]:
+        statement = (
             select(LogEntry.event_signature, LogEntry.severity, func.sum(LogEntry.occurrences), func.max(LogEntry.message))
-            .join(Server, Server.id == LogEntry.server_id).where(Server.organization_id == org_id,
-                                                                 LogEntry.severity.in_(("WARNING", "ERROR", "CRITICAL")))
-            .group_by(LogEntry.event_signature, LogEntry.severity).order_by(func.sum(LogEntry.occurrences).desc()).limit(6))).all()
+            .join(Server, Server.id == LogEntry.server_id)
+            .where(Server.organization_id == org_id, LogEntry.severity.in_(("WARNING", "ERROR", "CRITICAL")))
+        )
+        if server_id:
+            statement = statement.where(LogEntry.server_id == server_id)
+        rows = (await session.execute(statement.group_by(LogEntry.event_signature, LogEntry.severity)
+                                      .order_by(func.sum(LogEntry.occurrences).desc()).limit(6))).all()
         return [EvidenceItem("L", "log", f"{r[1]} {r[0]}", f"count={r[2]} sample={r[3][:300]}", 1) for r in rows]
 
     async def knowledge_search(query: str) -> list[EvidenceItem]:
@@ -161,8 +168,8 @@ def build_assistant(session: AsyncSession, c: Container, org_id: str) -> Assista
     tools = ToolRegistry([
         Tool("fleet_metrics", "latest metrics per server", fleet_metrics, {"server_id": str}),
         Tool("top_processes", "top processes from the latest snapshot", top_processes, {"server_id": str}),
-        Tool("recent_incidents", "recent incidents with diagnoses", recent_incidents, {}),
-        Tool("log_signatures", "most frequent warning/error signatures", log_signatures, {"query": str}),
+        Tool("recent_incidents", "recent incidents with diagnoses", recent_incidents, {"server_id": str}),
+        Tool("log_signatures", "most frequent warning/error signatures", log_signatures, {"query": str, "server_id": str}),
         Tool("knowledge_search", "hybrid search over the knowledge base", knowledge_search, {"query": str}),
     ], max_calls=5)
     return Assistant(c.provider, tools, c.settings.context_token_budget)

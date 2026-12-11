@@ -1,0 +1,17 @@
+{
+  "revision": "868d818",
+  "system": "macOS-26.6.2-x86_64-i386-64bit",
+  "architecture": "x86_64",
+  "python": "3.11.15",
+  "node": "v22.17.0",
+  "packages": {
+    "scikit-learn": "1.5.2",
+    "torch": "2.2.2",
+    "qdrant-client": "1.12.1",
+    "sentence-transformers": "3.0.1",
+    "sqlalchemy": "2.0.36",
+    "fastapi": "0.115.6"
+  },
+  "postgres_container": "16.6-alpine",
+  "redis_container": "7.4-alpine"
+}

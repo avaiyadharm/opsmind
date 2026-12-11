@@ -49,3 +49,9 @@ disconnected after sustained overflow, so one slow browser cannot stall the broa
 
 ## Graceful degradation matrix
 See ARCHITECTURE.md §9.
+
+## V2 delivery boundaries
+
+PostgreSQL locks eligible analysis rows with `FOR UPDATE SKIP LOCKED`. SQLite obtains the writer lock before selecting its local relay batch. Failed publication backs off exponentially. The worker completes metric analysis, incident writes and checkpoint updates in the same database transaction. A crash before commit leaves the batch incomplete. The next valid delivery can retry it. Score and checkpoint writes roll back together. A crash after commit can cause a repeated delivery whose completion guard becomes a no-op. Five-minute Redis lease recovery is independent of the 15-minute database reconciliation window. Exhausted jobs record a terminal failure, allowing later batches to proceed.
+
+Use one active ML consumer per analysis shard. Redis Lua transitions require a single Redis primary or compatible deployment. Redis Cluster support, automatic failover between different shard counts and diagnosis publication durability remain separate work.

@@ -1,11 +1,11 @@
 """Telemetry ingestion: validate -> idempotent insert -> update server state -> fan out.
 
-Idempotency: ``metrics.event_id`` is UNIQUE and inserts use ON CONFLICT DO NOTHING, so
+Idempotency: (server_id, event_id) is UNIQUE and inserts use ON CONFLICT DO NOTHING, so
 retransmitted batches (agent retries after a timeout) never create duplicates. The
 response reports which ids were newly accepted vs duplicates; both are safe for the
 agent to delete from its outbox.
 
-Heavy work (ML scoring, incident creation) is *not* done here: a task is enqueued so
+Heavy work (ML scoring, incident creation) is *not* done here: a durable outbox row is inserted with the metrics so
 ingestion latency stays low and independent of ML/LLM load.
 """
 
@@ -18,13 +18,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.core.observability import metrics
-from app.models import LogEntry, Metric, ProcessSnapshot, Server
+from app.models import AnalysisOutbox, LogEntry, Metric, ProcessSnapshot, Server
 from app.schemas.telemetry import LogLineIn, MetricEventIn
 from app.services.events import Event, bus
 from app.services.log_parsing import parse_line
-from app.workers.queue import QueueFull, Task, TaskQueue, queue_for
 
 log = logging.getLogger("opsmind.ingest")
 PROCESS_SNAPSHOT_EVERY = timedelta(seconds=30)
@@ -35,21 +33,30 @@ def _insert(session: AsyncSession, model):
     return (postgresql.insert(model) if dialect == "postgresql" else sqlite.insert(model))
 
 
-async def ingest_events(session: AsyncSession, server: Server, events: list[MetricEventIn], queue: TaskQueue) -> dict:
+async def ingest_events(session: AsyncSession, server: Server, events: list[MetricEventIn],
+                        traceparent: str | None = None) -> dict:
     events = sorted(events, key=lambda e: e.timestamp)  # late/out-of-order batches are ordered here
     ids = [e.event_id for e in events]
-    existing = set((await session.execute(select(Metric.event_id).where(Metric.event_id.in_(ids)))).scalars())
-    new = [e for e in events if e.event_id not in existing]
-    if new:
+    unique: dict[str, MetricEventIn] = {}
+    for event in events:
+        unique.setdefault(event.event_id, event)
+    new = []
+    if unique:
         rows = [{
             "server_id": server.id, "event_id": e.event_id, "timestamp": e.timestamp, "cpu_usage": e.cpu_usage,
             "memory_usage": e.memory_usage, "disk_usage": e.disk_usage, "network_sent": e.network_sent_rate,
             "network_received": e.network_recv_rate, "load_average": e.load_avg_1, "process_count": e.process_count,
             "additional_metrics": _trim_details(e.details),
-        } for e in new]
-        stmt = _insert(session, Metric).values(rows).on_conflict_do_nothing(index_elements=["event_id"])
-        await session.execute(stmt)  # race-safe even if two requests carry the same id concurrently
-
+        } for e in unique.values()]
+        stmt = _insert(session, Metric).values(rows).on_conflict_do_nothing(index_elements=["server_id", "event_id"])
+        inserted = set((await session.scalars(stmt.returning(Metric.event_id))).all())
+        new = [e for e in unique.values() if e.event_id in inserted]
+    if new:
+        # Refresh under the row lock after conflict resolution. Parallel requests
+        # for one server must agree on its latest sample and snapshot cadence.
+        server = (await session.scalars(select(Server).where(Server.id == server.id).with_for_update(key_share=True)
+                                        .execution_options(populate_existing=True))).one()
+        session.add(AnalysisOutbox(server_id=server.id, event_ids=[e.event_id for e in new], traceparent=traceparent))
         latest = new[-1]
         last_snap = server.latest.get("process_snapshot_at") if server.latest else None
         snap_due = last_snap is None or datetime.fromisoformat(last_snap) <= latest.timestamp - PROCESS_SNAPSHOT_EVERY
@@ -66,28 +73,22 @@ async def ingest_events(session: AsyncSession, server: Server, events: list[Metr
         was_offline = server.status != "online"
         server.last_seen = now
         server.status = "online"
-        server.latest = {
-            **(server.latest or {}),
-            "timestamp": latest.timestamp.isoformat(), "cpu": latest.cpu_usage, "memory": latest.memory_usage,
-            "disk": latest.disk_usage, "net_sent": latest.network_sent_rate, "net_recv": latest.network_recv_rate,
-            "load": latest.load_avg_1, "processes": latest.process_count,
-            "cores": (latest.details.get("cpu") or {}).get("logical_cores"),
-            "per_core": (latest.details.get("cpu") or {}).get("per_core"),
-            **({"process_snapshot_at": latest.timestamp.isoformat()} if latest.processes and snap_due else {}),
-        }
+        previous_time = (server.latest or {}).get("timestamp")
+        if not previous_time or latest.timestamp >= datetime.fromisoformat(previous_time):
+            server.latest = {
+                **(server.latest or {}),
+                "timestamp": latest.timestamp.isoformat(), "cpu": latest.cpu_usage, "memory": latest.memory_usage,
+                "disk": latest.disk_usage, "net_sent": latest.network_sent_rate, "net_recv": latest.network_recv_rate,
+                "load": latest.load_avg_1, "processes": latest.process_count,
+                "cores": (latest.details.get("cpu") or {}).get("logical_cores"),
+                "per_core": (latest.details.get("cpu") or {}).get("per_core"),
+                **({"process_snapshot_at": latest.timestamp.isoformat()} if latest.processes and snap_due else {}),
+            }
     await session.commit()
     metrics.inc("telemetry_events_ingested", len(new))
     metrics.inc("telemetry_events_duplicate", len(events) - len(new))
 
     if new:
-        try:
-            await queue.enqueue(Task("analyze_metrics", {"server_id": server.id, "event_ids": [e.event_id for e in new]},
-                                     priority=2, key=f"analyze:{new[-1].event_id}",
-                                     queue=queue_for("analyze_metrics", server.id, get_settings().analysis_shards)))
-        except QueueFull:
-            # Backpressure: telemetry is stored; analysis is skipped for this batch and counted.
-            metrics.inc("analysis_dropped_backpressure")
-            log.warning("analysis queue full; skipped analysis for %d events", len(new))
         await bus.publish(Event("metrics.ingested", server.organization_id, {
             "server_id": server.id, "hostname": server.hostname,
             "points": [{"t": e.timestamp.isoformat(), "cpu": e.cpu_usage, "memory": e.memory_usage,
