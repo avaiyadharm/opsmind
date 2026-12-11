@@ -1,0 +1,29 @@
+{
+  "local_python_regression": {
+    "passed": 150,
+    "skipped": 7,
+    "coverage_percent": 82
+  },
+  "hosted_ci_on_baseline": {
+    "run": 48683578480,
+    "passed_jobs": 4,
+    "failed_jobs": 1,
+    "failed_step": "Playwright browser installation"
+  },
+  "hosted_ci_on_v3": "Awaiting an authorized push",
+  "postgres_redis": {
+    "passed": 41,
+    "skipped": 1,
+    "skip": "Optional OpenTelemetry SDK absent"
+  },
+  "frontend": {
+    "clean_npm_ci": true,
+    "format": true,
+    "lint": true,
+    "production_build": true
+  },
+  "playwright": {
+    "passed": 6,
+    "fresh_isolated_build": true
+  }
+}
