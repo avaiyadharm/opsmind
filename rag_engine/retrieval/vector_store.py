@@ -66,10 +66,11 @@ class QdrantVectorStore:
                                            query_filter=qm.Filter(must=must), with_payload=["chunk_id"]).points
         return [(str(p.payload["chunk_id"]), float(p.score)) for p in res if p.payload]
 
-    def delete_document(self, document_id: str) -> None:
+    def delete_document(self, document_id: str, organization_id: str) -> None:
         with self._lock:
             self.client.delete(self.collection, points_selector=qm.FilterSelector(filter=qm.Filter(
-                must=[qm.FieldCondition(key="document_id", match=qm.MatchValue(value=document_id))])))
+                must=[qm.FieldCondition(key="document_id", match=qm.MatchValue(value=document_id)),
+                      qm.FieldCondition(key="organization_id", match=qm.MatchValue(value=organization_id))])))
 
     def count(self, organization_id: str | None = None) -> int:
         flt = None

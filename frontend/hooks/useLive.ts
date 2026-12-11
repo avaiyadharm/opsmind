@@ -24,8 +24,8 @@ export function subscribeLive(fn: Listener) {
 
 function wsUrl() {
   if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
-  const { protocol, hostname } = window.location;
-  return `${protocol === "https:" ? "wss" : "ws"}://${hostname}:8000/ws/live`;
+  const { protocol, host } = window.location;
+  return `${protocol === "https:" ? "wss" : "ws"}://${host}/ws/live`;
 }
 
 /** One authenticated WebSocket per tab. Reconnects with capped exponential backoff + jitter,

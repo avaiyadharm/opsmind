@@ -80,3 +80,27 @@ async def test_index_failure_is_recorded(app_ctx, monkeypatch):
     await drain(app)
     d = (await client.get(f"/api/v1/knowledge/documents/{doc['id']}", headers=h)).json()
     assert d["processing_status"] == "failed" and "vector store unavailable" in d["error"]
+
+
+async def test_sparse_cache_refreshes_after_another_process_indexes_or_deletes(app_ctx):
+    from app.core.container import build_container
+    from app.database.session import get_sessionmaker
+    from app.models import KnowledgeDocument
+    from app.services.knowledge_service import search
+
+    app, client = app_ctx
+    headers = auth(await register_and_login(client))
+    original = (await upload(client, headers)).json()
+    await drain(app)
+    replica = build_container(app.state.container.settings)
+    async with get_sessionmaker()() as session:
+        org = (await session.get(KnowledgeDocument, original["id"])).organization_id
+        assert (await search(session, replica, org, "maxmemory", "sparse"))[0]
+    new = (await upload(client, headers, name="other.md", data=b"# DNS\nDNS SERVFAIL resolver timeout")).json()
+    await drain(app)
+    async with get_sessionmaker()() as session:
+        hits, _, _ = await search(session, replica, org, "SERVFAIL", "sparse")
+        assert hits[0].chunk.document_id == new["id"]
+    assert (await client.delete(f"/api/v1/knowledge/documents/{original['id']}", headers=headers)).status_code == 204
+    async with get_sessionmaker()() as session:
+        assert (await search(session, replica, org, "maxmemory", "sparse"))[0] == []

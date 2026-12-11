@@ -225,9 +225,10 @@ export default function SettingsPage() {
           <TabsContent value="system" className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Task queue</CardTitle>
+                <CardTitle>Organization analysis queue</CardTitle>
               </CardHeader>
               <CardContent>
+                {queue.isError && <p className="text-sm text-danger">Queue status is unavailable.</p>}
                 {queue.data && <KV obj={queue.data.stats} />}
                 {queue.data?.dead_letters.length ? (
                   <div className="mt-3 space-y-1 text-xs">
@@ -239,7 +240,7 @@ export default function SettingsPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-3 text-xs text-muted-foreground">No dead-lettered tasks.</p>
+                  queue.data && <p className="mt-3 text-xs text-muted-foreground">No failed analysis batches.</p>
                 )}
               </CardContent>
             </Card>

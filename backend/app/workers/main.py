@@ -11,6 +11,7 @@ import signal
 import time
 from pathlib import Path
 
+from app.core import tracing
 from app.core.config import get_settings
 from app.core.container import build_container
 from app.core.logging import configure_logging
@@ -46,6 +47,7 @@ async def _run(kinds: set[str] | None, concurrency: int, periodic: bool, queues:
     if not s.redis_url:
         raise SystemExit("standalone workers need OPSMIND_REDIS_URL (in-process workers are used otherwise)")
     c = build_container(s)
+    c.tracer_provider = tracing.configure(s.otlp_traces_endpoint, "opsmind-worker", s.trace_sample_ratio)
     if c.redis is not None:
         from app.websocket.redis_bridge import publish_to_redis
 
@@ -73,6 +75,8 @@ async def _run(kinds: set[str] | None, concurrency: int, periodic: bool, queues:
     log.info("graceful shutdown: finishing in-flight tasks")
     await asyncio.wait(tasks, timeout=30)
     await c.queue.close()
+    if c.tracer_provider:
+        await asyncio.to_thread(c.tracer_provider.shutdown)
 
 
 def main() -> None:

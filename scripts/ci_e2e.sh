@@ -24,8 +24,10 @@ cd "$ROOT"
 for _ in $(seq 1 60); do curl -sf "http://localhost:$API_PORT/health" >/dev/null && break; sleep 1; done
 
 cd frontend
-BACKEND_URL="http://localhost:$API_PORT" NEXT_PUBLIC_WS_URL="ws://localhost:$API_PORT/ws/live" npx next build >"$WORK/build.log" 2>&1 \
+if [ "${OPSMIND_E2E_REUSE_BUILD:-0}" != "1" ]; then
+BACKEND_URL="http://localhost:$API_PORT" NEXT_PUBLIC_WS_URL="" npx next build >"$WORK/build.log" 2>&1 \
   || { tail -50 "$WORK/build.log"; exit 1; }
+fi
 npx next start -p "$WEB_PORT" >"$WORK/web.log" 2>&1 & PIDS+=($!)
 for _ in $(seq 1 60); do curl -sf "http://localhost:$WEB_PORT/login" >/dev/null && break; sleep 1; done
 cd "$ROOT"
@@ -37,3 +39,6 @@ sleep 100   # let the demo scenarios open incidents
 cd frontend
 CREDS_FILE="$WORK/creds.json" E2E_BASE_URL="http://localhost:$WEB_PORT" npx playwright test --reporter=line \
   || { echo "--- api log"; tail -40 "$WORK/api.log"; exit 1; }
+if [ -n "${SCREENSHOTS_DIR:-}" ]; then
+  CREDS_FILE="$WORK/creds.json" E2E_BASE_URL="http://localhost:$WEB_PORT" npx playwright test --config playwright.screens.config.ts
+fi

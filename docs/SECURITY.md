@@ -23,3 +23,9 @@
 * **Least privilege**: the agent needs no root; containers run as non-root users.
 * **Scope**: OpsMind is a defensive, authorised monitoring tool. It performs no scanning, no remote command
   execution and no automatic remediation.
+
+## V2 evidence and queue boundaries
+
+The organization admin queue endpoint returns only analysis rows joined through that organization's servers. It omits broker-wide payloads and raw exceptions. RAG cache reconciliation uses PostgreSQL's indexed document list for the requested organization. Retrieval and deletion still apply Qdrant tenant filters.
+
+Assistant assertions are source excerpts or explicitly unverified hypotheses. Exact excerpt verification constrains invented metrics and names. It does not establish semantic entailment for hypotheses, and logs and retrieved documents can themselves contain inaccurate content. Keep source classes visible and require review before taking action.

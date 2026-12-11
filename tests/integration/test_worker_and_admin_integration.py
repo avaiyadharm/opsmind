@@ -31,8 +31,8 @@ async def test_worker_retry_dead_letter_and_idempotency(app_ctx):
     assert t2 is not None
     await pool.handle(t2)
     q_status = (await client.get("/api/v1/system/queue", headers=h)).json()
-    assert q_status["stats"]["dead"] == 2
-    assert any(d["key"] == "fail-diag-1" for d in q_status["dead_letters"])
+    assert (await c.queue.stats())["dead"] == 2
+    assert q_status["stats"]["dead"] == 0 and q_status["dead_letters"] == []
 
     # Duplicate already-done task key -> skipped idempotently
     await pool._record(Task("index_document", {}, key="done-doc-1"), "done")

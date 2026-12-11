@@ -13,22 +13,44 @@ import logging
 import random
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from app.core import tracing
 from app.core.container import Container
 from app.core.observability import metrics
 from app.database.session import get_sessionmaker
-from app.models import TaskRecord
+from app.models import AnalysisOutbox, TaskRecord
 from app.services import analysis_service, diagnosis_service, knowledge_service
-from app.workers.queue import Task
+from app.workers import outbox
+from app.workers.queue import InMemoryTaskQueue, RedisTaskQueue, Task
 
 log = logging.getLogger("opsmind.worker")
 
 
 async def _analyze(session, c: Container, p: dict) -> None:
-    await analysis_service.analyze_metrics(session, c, p["server_id"], p["event_ids"])
+    if "outbox_id" not in p:  # jobs published before migration 0004
+        await analysis_service.analyze_metrics(session, c, p["server_id"], p["event_ids"])
+        return
+    # This update locks a single batch, including on SQLite. Completion, metric
+    # scores and incident edits become durable together when analysis commits.
+    claim = (update(AnalysisOutbox).where(AnalysisOutbox.id == p["outbox_id"],
+                                          AnalysisOutbox.server_id == p["server_id"],
+                                          AnalysisOutbox.completed_at.is_(None),
+                                          AnalysisOutbox.failed_at.is_(None))
+             .values(completed_at=datetime.now(UTC)).returning(AnalysisOutbox.event_ids))
+    ids = (await session.execute(claim)).scalar_one_or_none()
+    if ids is not None:
+        try:
+            with tracing.span(c.tracer_provider, "analysis.process", p.get("traceparent")):
+                await analysis_service.analyze_metrics(session, c, p["server_id"], ids)
+            await session.commit()  # includes empty batches after telemetry retention
+        except BaseException:
+            analysis_service.reset_host(c, p["server_id"])
+            raise
 
 
 async def _diagnose(session, c: Container, p: dict) -> None:
@@ -74,7 +96,7 @@ class WorkerPool:
                 await s.rollback()
 
     async def handle(self, task: Task) -> None:
-        if task.key and await self._already_done(task.key):  # idempotency under at-least-once delivery
+        if task.key and task.kind != "analyze_metrics" and await self._already_done(task.key):  # idempotency under at-least-once delivery
             await self.c.queue.ack(task)
             metrics.inc("tasks_skipped_duplicate", kind=task.kind)
             return
@@ -100,6 +122,9 @@ class WorkerPool:
             metrics.inc("tasks_failed", kind=task.kind)
             if task.attempts > self.c.settings.task_max_retries:
                 log.error("task %s %s dead-lettered after %d attempts: %s", task.kind, task.key, task.attempts, task.last_error)
+                if task.kind == "analyze_metrics" and "outbox_id" in task.payload:
+                    async with get_sessionmaker()() as session:
+                        await outbox.mark_failed(session, task.payload["outbox_id"], type(exc).__name__)
                 await self.c.queue.dead_letter(task)
                 await self._record(task, "dead", task.last_error)
             else:
@@ -108,6 +133,16 @@ class WorkerPool:
                 await self.c.queue.retry_later(task, delay)
         finally:
             metrics.observe("task_seconds", time.perf_counter() - t0, kind=task.kind)
+
+    async def _renew_lease(self, queue: RedisTaskQueue, task: Task) -> None:
+        while True:
+            await asyncio.sleep(queue.vt / 3)
+            try:
+                if not await queue.renew(task):
+                    return
+                self.last_beat = time.time()
+            except Exception as exc:
+                log.warning("Lease renewal failed (%s)", type(exc).__name__)
 
     async def _consumer(self, i: int) -> None:
         while not self.stop.is_set():
@@ -124,7 +159,17 @@ class WorkerPool:
                 log.warning("task kind %s not handled by this worker; requeueing", task.kind)
                 await self.c.queue.retry_later(task, 1.0)
                 continue
-            await self.handle(task)
+            lease = (asyncio.create_task(self._renew_lease(self.c.queue, task))
+                     if isinstance(self.c.queue, RedisTaskQueue) else None)
+            try:
+                await self.handle(task)
+            except Exception:
+                log.exception("Worker handoff failed; visibility recovery will retry the task")
+            finally:
+                if lease:
+                    lease.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await lease
 
     async def _periodic(self, name: str, every: float, fn) -> None:
         while not self.stop.is_set():
@@ -142,12 +187,32 @@ class WorkerPool:
             except Exception as exc:
                 log.warning("periodic %s failed: %s", name, exc)
 
+    async def _dispatch(self) -> None:
+        if isinstance(self.c.queue, InMemoryTaskQueue):
+            async with get_sessionmaker()() as session:
+                await outbox.recover_memory_queue(session)
+        while not self.stop.is_set():
+            try:
+                async with get_sessionmaker()() as session:
+                    sent = await outbox.dispatch(session, self.c)
+            except Exception:
+                log.exception("Analysis outbox dispatch failed")
+                sent = 0
+            if not sent:
+                try:
+                    await asyncio.wait_for(self.stop.wait(), timeout=0.25)
+                except TimeoutError:
+                    pass
+
     def start(self, periodic: bool = True) -> list[asyncio.Task]:
         tasks = [asyncio.create_task(self._consumer(i), name=f"worker-{i}") for i in range(self.concurrency)]
+        if "analyze_metrics" in self.kinds:
+            tasks.append(asyncio.create_task(self._dispatch(), name="analysis-outbox"))
         if periodic:
             tasks += [
                 asyncio.create_task(self._periodic("heartbeats", 15, analysis_service.check_heartbeats)),
                 asyncio.create_task(self._periodic("reaper", 30, lambda s, c: c.queue.requeue_expired())),
+                asyncio.create_task(self._periodic("outbox-cleanup", 60, outbox.cleanup)),
                 asyncio.create_task(self._periodic("retention", 3600, analysis_service.apply_retention)),
             ]
         return tasks

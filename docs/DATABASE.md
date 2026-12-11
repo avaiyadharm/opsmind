@@ -79,3 +79,7 @@ Additional tables: `ml_models` (registry mirror), `task_records` (idempotency le
 * **Migrations**: Alembic (`backend/migrations`); deterministic constraint naming convention.
 * **TimescaleDB (optional, not enabled)**: hypertables require unique indexes to include the partition column,
   so `UNIQUE(event_id)` would become `UNIQUE(event_id, timestamp)`; documented as future work.
+
+## V2 schema changes
+
+`0004` scopes the telemetry event uniqueness constraint to `(server_id, event_id)` and adds `analysis_outbox`. `0005` adds the per-server JSON checkpoint. `0006` records terminal analysis failure. `0007` adds optional W3C trace context. Migration `0008` adds partial indexes for active batches and timestamp indexes for pruning. Completed and failed outbox rows expire with the telemetry retention window. The server foreign keys cascade on server deletion. Upgrade with API and workers stopped because the ingester and queue transition formats changed together.

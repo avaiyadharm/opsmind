@@ -105,3 +105,7 @@ python scripts/bench_system.py --creds .demo-credentials
 LOCUST_CREDS=.demo-credentials locust -f tests/performance/locustfile.py --host http://localhost:8000 \
   --users 100 --spawn-rate 20 --run-time 2m --headless
 ```
+
+## V2 benchmark runs
+
+The matched development benchmark reported V1 and V2 ingestion p95 of 1,949.73 and 1,832.09 ms over 300 SQLite requests per revision from 100 agents with workers disabled. Both runs completed with zero errors. This burst test exceeded the target. Earlier PostgreSQL results used a different workload and should be read separately. See the [V2 report](../reports/OPSMIND_V2_FINAL_REPORT.md) and its machine-readable artifacts.

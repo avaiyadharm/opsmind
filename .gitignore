@@ -25,3 +25,8 @@ artifacts/models/*/
 artifacts/models/registry.json
 .coverage
 .coverage.*
+# Operator-owned external benchmark data and private labels
+data/external/
+data/labels/
+data/raw/*
+!data/raw/real_macbook_metrics.csv

@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from app.core.structures import AgingPriorityQueue
+from app.workers import redis_scripts
 
 AGING_SECONDS = 60.0
 
@@ -175,7 +176,7 @@ class RedisTaskQueue(TaskQueue):
     """Redis implementation shared by API + worker processes.
 
     opsmind:q[:name]   ZSET per named queue (default, ai, analyze:<shard>); member=task json,
-                       score=priority*AGING + enqueue_ts  (BZPOPMIN over several keys is atomic)
+                       score=priority*AGING + enqueue_ts  (atomic Lua claim across queues)
     opsmind:inflight   ZSET  member=task json, score=visibility deadline
     opsmind:dlq        LIST  dead-lettered task json (capped)
     """
@@ -192,62 +193,65 @@ class RedisTaskQueue(TaskQueue):
         return "opsmind:q" if queue == "default" else f"opsmind:q:{queue}"
 
     async def enqueue(self, task: Task) -> None:
-        k = self.key(task.queue)
-        if await self.r.zcard(k) >= self.maxsize:
+        key = self.key(task.queue)
+        inserted = await self.r.eval(redis_scripts.ENQUEUE, 3, key, self.KNOWN, key + ":retry",
+                                     self.maxsize, task.queue, task.priority * AGING_SECONDS + time.time(), task.to_json())
+        if not inserted:
             raise QueueFull(f"redis queue {task.queue} full")
-        pipe = self.r.pipeline()
-        pipe.sadd(self.KNOWN, task.queue)
-        pipe.zadd(k, {task.to_json(): task.priority * AGING_SECONDS + time.time()})
-        await pipe.execute()
 
     async def dequeue(self, timeout: float = 1.0, queues: list[str] | None = None) -> Task | None:
-        names = queues or sorted(await self.r.smembers(self.KNOWN)) or ["default"]
-        res = await self.r.bzpopmin([self.key(q) for q in names], timeout=max(1, int(timeout)))
-        if not res:
-            return None
-        _, member, _ = res
-        await self.r.zadd(self.INF, {member: time.time() + self.vt})
-        task = Task.from_json(member)
-        task._raw = member  # type: ignore[attr-defined]
-        return task
+        deadline = time.monotonic() + timeout
+        token = uuid.uuid4().hex
+        while True:
+            names = queues or sorted(await self.r.smembers(self.KNOWN)) or ["default"]
+            keys = [self.INF]
+            for name in names:
+                keys.extend([self.key(name), self.key(name) + ":retry"])
+            now = time.time()
+            raw = await self.r.eval(redis_scripts.CLAIM, len(keys), *keys, now, now + self.vt, token, AGING_SECONDS)
+            if raw is not None:
+                task = Task.from_json(raw)
+                task._raw = f"{token}|{raw}"  # type: ignore[attr-defined]
+                return task
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            await asyncio.sleep(min(0.05, remaining))
 
     async def ack(self, task: Task) -> None:
         await self.r.zrem(self.INF, getattr(task, "_raw", task.to_json()))
 
+    async def renew(self, task: Task) -> bool:
+        raw = getattr(task, "_raw", task.to_json())
+        return bool(await self.r.zadd(self.INF, {raw: time.time() + self.vt}, xx=True, ch=True))
+
     async def retry_later(self, task: Task, delay: float) -> None:
-        raw = getattr(task, "_raw", None)
-        pipe = self.r.pipeline()
-        if raw:
-            pipe.zrem(self.INF, raw)
-        # delayed retry == enqueue with a future score
-        pipe.zadd(self.key(task.queue), {task.to_json(): task.priority * AGING_SECONDS + time.time() + delay})
-        await pipe.execute()
+        await self.r.eval(redis_scripts.RETRY, 2, self.INF, self.key(task.queue) + ":retry",
+                          getattr(task, "_raw", task.to_json()), time.time() + max(0, delay), task.to_json())
 
     async def dead_letter(self, task: Task) -> None:
-        raw = getattr(task, "_raw", None)
-        pipe = self.r.pipeline()
-        if raw:
-            pipe.zrem(self.INF, raw)
-        pipe.lpush(self.DLQ, task.to_json())
-        pipe.ltrim(self.DLQ, 0, 999)
-        await pipe.execute()
+        await self.r.eval(redis_scripts.DEAD_LETTER, 2, self.INF, self.DLQ,
+                          getattr(task, "_raw", task.to_json()), task.to_json())
 
     async def requeue_expired(self) -> int:
-        """Crash recovery: tasks whose visibility deadline passed go back to the queue."""
-        expired = await self.r.zrangebyscore(self.INF, 0, time.time())
-        n = 0
-        for raw in expired:
-            if await self.r.zrem(self.INF, raw):  # only one reaper wins
-                t = Task.from_json(raw)
-                await self.r.zadd(self.key(t.queue), {t.to_json(): t.priority * AGING_SECONDS + time.time()})
-                n += 1
-        return n
+        now = time.time()
+        expired = await self.r.zrangebyscore(self.INF, 0, now, start=0, num=128)
+        recovered = 0
+        for member in expired:
+            # V1 inflight members are plain JSON. Accept them during a drained upgrade.
+            raw = member if member.startswith("{") else member.partition("|")[2]
+            task = Task.from_json(raw)
+            recovered += await self.r.eval(redis_scripts.RECOVER, 2, self.INF, self.key(task.queue), member,
+                                           now, task.priority * AGING_SECONDS + now, raw)
+        return recovered
 
     async def stats(self) -> dict[str, int]:
         names = sorted(await self.r.smembers(self.KNOWN)) or ["default"]
         sizes = await asyncio.gather(*(self.r.zcard(self.key(n)) for n in names))
+        delayed = await asyncio.gather(*(self.r.zcard(self.key(n) + ":retry") for n in names))
         inf, dead = await asyncio.gather(self.r.zcard(self.INF), self.r.llen(self.DLQ))
-        return {"queued": sum(sizes), "inflight": inf, "dead": dead, **{f"queued:{n}": z for n, z in zip(names, sizes, strict=False) if z}}
+        return {"queued": sum(sizes), "delayed": sum(delayed), "inflight": inf, "dead": dead,
+                **{f"queued:{n}": z for n, z in zip(names, sizes, strict=True) if z}}
 
     async def dead_letters(self, limit: int = 50) -> list[Task]:
         return [Task.from_json(x) for x in await self.r.lrange(self.DLQ, 0, limit - 1)]

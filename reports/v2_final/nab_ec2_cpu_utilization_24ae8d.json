@@ -1,0 +1,42 @@
+{
+  "dataset": "nab",
+  "entity": "realAWSCloudwatch/ec2_cpu_utilization_24ae8d.csv",
+  "protocol": "Chronological 60/20/20, inclusive anomaly windows; unofficial point/event metrics",
+  "source": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+  "normalized_sha256": "be70068a3d7c7701c3a9ac69886237e9db340b3f9240ebc693e73fec18342e0f",
+  "features": [
+    "value"
+  ],
+  "rows": [
+    2419,
+    806,
+    807
+  ],
+  "seed": 42,
+  "model": "native-feature Isolation Forest (100 trees)",
+  "threshold": 0.7257221164098907,
+  "calibration": "99th percentile of validation scores",
+  "results": {
+    "precision": 0.7778,
+    "recall": 0.0174,
+    "f1": 0.0341,
+    "accuracy": 0.5081,
+    "false_positive_rate": 0.0049,
+    "pr_auc": 0.5042,
+    "confusion_matrix": {
+      "tn": 403,
+      "fp": 2,
+      "fn": 395,
+      "tp": 7
+    },
+    "event_recall": 1.0,
+    "events": 2,
+    "events_detected": 2,
+    "delay_unit": "seconds",
+    "detected_event_delays": [
+      26100.0,
+      30000.0
+    ],
+    "missed_events": 0
+  }
+}

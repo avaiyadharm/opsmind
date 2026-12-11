@@ -9,7 +9,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY frontend ./
 ARG BACKEND_URL=http://backend:8000
-ARG NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/live
+ARG NEXT_PUBLIC_WS_URL=
 ENV BACKEND_URL=$BACKEND_URL NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 

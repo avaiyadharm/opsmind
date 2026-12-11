@@ -9,7 +9,7 @@ detector; training keeps the readable pandas implementation.
 from __future__ import annotations
 
 import warnings
-from datetime import datetime
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -19,11 +19,13 @@ from ml_engine.preprocessing.clean import BOUNDED, RAW_COLUMNS
 _IDX = {c: i for i, c in enumerate(RAW_COLUMNS)}
 
 
-def _ts(v) -> float:
+def timestamp_seconds(v) -> float:
     if isinstance(v, int | float):
         return float(v)
     if isinstance(v, str):
         v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=UTC)
     return v.timestamp()
 
 
@@ -54,7 +56,7 @@ def _std(w: np.ndarray) -> float:
 
 def latest_features(rows: list[dict], interval_seconds: int = 5) -> np.ndarray:
     # --- clean: order, dedupe on timestamp (keep first), validate, missing flag, ffill, gaps
-    ts = np.array([_ts(r["timestamp"]) for r in rows])
+    ts = np.array([timestamp_seconds(r["timestamp"]) for r in rows])
     order = np.argsort(ts, kind="stable")
     ts = ts[order]
     keep = np.ones(len(ts), bool)

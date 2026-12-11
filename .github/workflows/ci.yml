@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-observability.txt
       - name: Alembic migrations apply on PostgreSQL
         env: { OPSMIND_DATABASE_URL: "postgresql+asyncpg://opsmind:ci-only-password@localhost:5432/opsmind", OPSMIND_JWT_SECRET: ci }
         run: cd backend && PYTHONPATH=.:.. python -m app.database.migrate

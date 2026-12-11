@@ -12,9 +12,12 @@ x-backend-env: &backend-env
   OPSMIND_QDRANT_URL: http://qdrant:6333
   OPSMIND_JWT_SECRET: ${OPSMIND_JWT_SECRET:?set OPSMIND_JWT_SECRET in .env}
   OPSMIND_AGENT_ENROLLMENT_KEY: ${OPSMIND_AGENT_ENROLLMENT_KEY:-}
-  OPSMIND_CORS_ORIGINS: '["http://localhost:3000"]'
+  OPSMIND_CORS_ORIGINS: '${OPSMIND_CORS_ORIGINS:-["http://localhost:3000"]}'
   OPSMIND_RUN_WORKERS_INPROCESS: "false"
+  OPSMIND_OTLP_TRACES_ENDPOINT: ${OPSMIND_OTLP_TRACES_ENDPOINT:-}
+  OPSMIND_TRACE_SAMPLE_RATIO: ${OPSMIND_TRACE_SAMPLE_RATIO:-0.05}
   OPSMIND_EMBEDDING_BACKEND: ${OPSMIND_EMBEDDING_BACKEND:-hashing}
+  OPSMIND_LLM_HYBRID_ROUTING: ${OPSMIND_LLM_HYBRID_ROUTING:-false}
   OPSMIND_LLM_PROVIDER: ${OPSMIND_LLM_PROVIDER:-deterministic}
   OPSMIND_LLM_MODEL: ${OPSMIND_LLM_MODEL:-qwen2.5:1.5b}
   # Separate variable on purpose: .env also serves host-side development, where the LLM URL is
@@ -54,7 +57,7 @@ services:
     restart: unless-stopped
 
   backend:
-    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}" } }
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}", WITH_OBSERVABILITY: "${WITH_OBSERVABILITY:-false}" } }
     environment: *backend-env
     ports: ["8000:8000"]
     volumes: [models:/app/artifacts/models]
@@ -66,7 +69,7 @@ services:
     deploy: { resources: { limits: { cpus: "2", memory: 1500m } } }
 
   ml-worker:   # analysis shard 0. To scale: set OPSMIND_ANALYSIS_SHARDS=N and add ml-worker-1..N-1 with --shard i
-    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}" } }
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}", WITH_OBSERVABILITY: "${WITH_OBSERVABILITY:-false}" } }
     command: ["worker", "--kinds", "analyze_metrics", "--shard", "0", "--concurrency", "1"]
     environment: *backend-env
     volumes: [models:/app/artifacts/models]
@@ -76,7 +79,7 @@ services:
     deploy: { resources: { limits: { cpus: "1", memory: 1g } } }
 
   ai-worker:   # diagnosis + document indexing; horizontally scalable (docker compose up --scale ai-worker=3)
-    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}" } }
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile, args: { WITH_DL: "${WITH_DL:-false}", WITH_OBSERVABILITY: "${WITH_OBSERVABILITY:-false}" } }
     command: ["worker", "--kinds", "diagnose_incident,index_document", "--concurrency", "2", "--no-periodic"]
     environment: *backend-env
     depends_on: { backend: { condition: service_healthy } }
@@ -88,7 +91,7 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/frontend.Dockerfile
-      args: { BACKEND_URL: "http://backend:8000", NEXT_PUBLIC_WS_URL: "ws://localhost:8000/ws/live" }
+      args: { BACKEND_URL: "${COMPOSE_BACKEND_URL:-http://backend:8000}", NEXT_PUBLIC_WS_URL: "${NEXT_PUBLIC_WS_URL:-}" }
     ports: ["3000:3000"]
     depends_on: { backend: { condition: service_healthy } }
     restart: unless-stopped

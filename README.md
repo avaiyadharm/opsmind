@@ -45,19 +45,21 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for data-flow sequence diagrams, database
 
 | Infrastructure Overview (Dark Mode) | Infrastructure Overview (Light Mode) |
 |---|---|
-| ![Overview Dark](docs/screenshots/01-overview-dark.png) | ![Overview Light](docs/screenshots/02-overview-light.png) |
+| ![Overview Dark](docs/screenshots/v2/01-overview-dark.png) | ![Overview Light](docs/screenshots/v2/02-overview-light.png) |
 
 | Incident AI Diagnosis & Evidence | Server Telemetry & Processes |
 |---|---|
-| ![Incident Diagnosis](docs/screenshots/04-incident-diagnosis.png) | ![Server Detail](docs/screenshots/03-server-detail.png) |
+| ![Incident Diagnosis](docs/screenshots/v2/04-incident-diagnosis.png) | ![Server Detail](docs/screenshots/v2/03-server-detail.png) |
 
 | Evidence-Backed AI Assistant | Service Dependency Map |
 |---|---|
-| ![AI Assistant](docs/screenshots/05-ai-assistant.png) | ![Service Map](docs/screenshots/06-service-map.png) |
+| ![AI Assistant](docs/screenshots/v2/05-ai-assistant.png) | ![Service Map](docs/screenshots/v2/06-service-map.png) |
 
 | ML Analytics & Model Comparison |
 |---|
-| ![ML Analytics](docs/screenshots/07-ml-analytics.png) |
+| ![ML Analytics](docs/screenshots/v2/07-ml-analytics.png) |
+
+![Organization analysis queue with simulated demo data](docs/screenshots/v2/08-analysis-queue.png)
 
 ---
 
@@ -252,3 +254,7 @@ See [docs/ML_EVALUATION.md](docs/ML_EVALUATION.md) (methodology, caveats, foreca
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+## OpsMind V2
+
+See the [V2 results](reports/OPSMIND_V2_FINAL_REPORT.md), [dataset protocols](docs/V2_DATASETS.md), [deployment guide](docs/V2_DEPLOYMENT.md) and [open work](V2_PROGRESS.md). V2 adds timestamp-aware trend detection, analysis delivery recovery, and a separately measured public-data pilot.

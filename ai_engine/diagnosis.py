@@ -155,7 +155,8 @@ def verify(report: DiagnosisReport, evidence: list[EvidenceItem], ctx: IncidentC
         quoted = {x.lower() for tup in re.findall(r"'([^']{2,64})'|\"([^\"]{2,64})\"", rc.cause) for x in tup if x}
         fabricated = [q for q in quoted if q not in known_names]
         copied = copied_from_documents(rc.cause, observed_text, document_text)
-        if not rc.supporting_evidence or fabricated or copied:
+        kinds = {item.kind for item in evidence if item.id in rc.supporting_evidence}
+        if not kinds.intersection(observed_kinds) or fabricated or copied:
             rc.confidence, rc.verified = "low", False
             if fabricated:
                 notes.append(f"cause references names not in evidence: {fabricated}")
@@ -164,7 +165,6 @@ def verify(report: DiagnosisReport, evidence: list[EvidenceItem], ctx: IncidentC
                              f"incident's telemetry ({', '.join(copied[:4])})")
         else:
             rc.verified = True
-            kinds = {next(e.kind for e in evidence if e.id == i) for i in rc.supporting_evidence}
             if rc.confidence == "high" and len(kinds & set(observed_kinds)) < 2:
                 rc.confidence = "medium"
                 notes.append(f"downgraded confidence for '{rc.cause[:50]}' (fewer than two observed evidence types)")
@@ -187,11 +187,12 @@ def verify(report: DiagnosisReport, evidence: list[EvidenceItem], ctx: IncidentC
 
 class DiagnosisEngine:
     def __init__(self, provider: LLMProvider | None, retriever: Retriever | None = None,
-                 context_budget: int = 3000, deadline_seconds: float = 120.0) -> None:
+                 context_budget: int = 3000, deadline_seconds: float = 120.0, hybrid_routing: bool = False) -> None:
         self.provider = provider
         self.retriever = retriever
         self.context_budget = context_budget
         self.deadline = deadline_seconds
+        self.hybrid_routing = hybrid_routing
 
     # ---------------------------------------------------------------- nodes
     async def _monitoring(self, s: WorkflowState) -> None:
@@ -252,6 +253,17 @@ class DiagnosisEngine:
         if self.provider is None:
             s.data["report"], s.data["model"] = rules_diagnose(ctx, included), "deterministic-rules"
             return
+        if self.hybrid_routing and len(ctx.affected_metrics) == 1 and len(ctx.impacted_services) <= 1:
+            candidate = rules_diagnose(ctx, included)
+            verify(candidate, included, ctx)
+            observed = {item.id: item.kind for item in included if item.kind in {"metric", "process", "log"}}
+            if len(candidate.potential_root_causes) == 1:
+                cause = candidate.potential_root_causes[0]
+                kinds = {observed[key] for key in cause.supporting_evidence if key in observed}
+                if cause.verified and cause.confidence == "medium" and "metric" in kinds and len(kinds) >= 2:
+                    s.data["report"], s.data["model"] = candidate, "deterministic-rules"
+                    s.data["_note_diagnosis"] = "Rule route selected from two types of current evidence"
+                    return
         feedback = s.data.get("verification_feedback")
         user = (f"Incident: {ctx.title}\nHost: {ctx.hostname}\nSeverity: {ctx.severity}\nDetected: {ctx.detected_at}\n"
                 f"{'NOTE: data is SIMULATED.' if ctx.is_simulated else ''}\n\nEvidence:\n{block}\n\n"
@@ -259,13 +271,15 @@ class DiagnosisEngine:
                 + "Return the JSON report now.")
         try:
             raw = await self.provider.complete([Message("system", SYSTEM_DIAGNOSIS), Message("user", user)], json_mode=True)
+            if len(raw) > 24_000:
+                raise ValueError("Diagnosis response exceeds limit")
             repaired, fixes = coerce_report(extract_json(raw))
             s.data["report"] = DiagnosisReport.model_validate(repaired)
             s.data["model"] = self.provider.label
             if fixes:
                 s.data["_note_diagnosis"] = "repaired model output: " + "; ".join(fixes)[:300]
         except (ValueError, ValidationError) as exc:
-            log.warning("LLM output invalid (%s); using rules", exc)
+            log.warning("LLM output invalid (%s); using rules", type(exc).__name__)
             s.data["_note_diagnosis"] = f"LLM output invalid ({type(exc).__name__}); deterministic fallback"
             s.data["report"], s.data["model"], s.data["fallback"] = rules_diagnose(ctx, included), "deterministic-rules", True
         except Exception as exc:  # provider down / circuit open / timeout

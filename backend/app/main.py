@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import admin, agents, ai, auth, dashboard, health, incidents, knowledge, logs, metrics, ml, servers, services
+from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.container import Container, build_container
 from app.core.errors import AppError
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             from app.database.migrate import upgrade_to_head
 
             await asyncio.to_thread(upgrade_to_head)
+        c.tracer_provider = tracing.configure(settings.otlp_traces_endpoint, "opsmind-api", settings.trace_sample_ratio)
         run_workers = settings.run_workers_inprocess if start_workers is None else start_workers
         if run_workers:
             from app.workers.runner import WorkerPool
@@ -86,6 +88,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             t.cancel()
         await asyncio.gather(*c.background, return_exceptions=True)
         await c.queue.close()
+        if c.tracer_provider:
+            await asyncio.to_thread(c.tracer_provider.shutdown)
         await dispose_engine()
 
     app = FastAPI(title="OpsMind API", version="0.1.0", lifespan=lifespan,

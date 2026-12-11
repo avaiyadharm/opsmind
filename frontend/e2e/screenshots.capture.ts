@@ -4,7 +4,7 @@ import { test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 const creds = JSON.parse(readFileSync(process.env.CREDS_FILE ?? "../.demo-credentials", "utf8"));
-const out = (n: string) => `../docs/screenshots/${n}.png`;
+const out = (n: string) => `${process.env.SCREENSHOTS_DIR ?? "../docs/screenshots"}/${n}.png`;
 const settle = (page: Page, ms = 2500) => page.waitForTimeout(ms);
 
 test("capture README screenshots", async ({ page }) => {
@@ -53,4 +53,10 @@ test("capture README screenshots", async ({ page }) => {
   await page.goto("/ml");
   await settle(page, 3000);
   await page.screenshot({ path: out("07-ml-analytics") });
+
+  await page.goto("/settings");
+  await page.getByRole("tab", { name: "System" }).click();
+  await page.getByRole("heading", { name: "Organization analysis queue" }).waitFor();
+  await settle(page, 800);
+  await page.screenshot({ path: out("08-analysis-queue") });
 });

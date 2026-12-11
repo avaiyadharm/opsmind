@@ -24,3 +24,9 @@ Educational vs production: the graph, LRU, aging heap, BM25 and token bucket are
 that *are* the production path (tested in `tests/unit/test_structures.py`, `test_logs_rag.py`). Where a robust
 library exists and the algorithm isn't the point, the library is used (sklearn, `heapq`, `bisect`, `graphlib`,
 Qdrant's HNSW index for ANN search).
+
+## V2 bounded trend and delivery state
+
+Timestamp regression uses at most one bounded deque of (w) pairs per metric. Appending and removing each point is amortized (O(1)). Computing the slope and fit is (O(w)) per eligible observation with (O(w)) working memory. One maximum gap ends the current window. Calibration buffers have fixed capacities and a sustained run stores at most the cutoff number of pending scores.
+
+Redis queue claims consult one ready head per requested queue and move the selected delivery into a deadline-sorted set atomically. Reaping is bounded per sweep. The database's partial outbox indexes exclude completed and terminally failed rows from the ordinary relay search.

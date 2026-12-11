@@ -1,0 +1,12 @@
+{
+  "lint": "passed",
+  "typecheck": "passed",
+  "build": "passed",
+  "first_load_shared_kB_reported": 102,
+  "route_first_load_kB_reported": {
+    "overview": 277,
+    "server_detail": 294,
+    "knowledge": 173,
+    "service_map": 184
+  }
+}

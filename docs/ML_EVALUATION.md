@@ -105,3 +105,7 @@ The online algorithm is configurable (`OPSMIND_ACTIVE_DETECTOR`).
 
 The LSTM does not beat persistence on this data, so it is kept for research only; the dashboard forecast uses
 a damped-trend baseline and is labelled as a forecast.
+
+## V2 independent-data pilot
+
+See the [NAB protocol](V2_DATASETS.md) and [V2 results](../reports/OPSMIND_V2_FINAL_REPORT.md). A fixed validation quantile and later held-out windows exposed weak point-level recall on third-party CPU data. The production detector selection remains based on the previously validated operating point. Synthetic ramp replay measures timestamp handling separately from anomaly model accuracy.

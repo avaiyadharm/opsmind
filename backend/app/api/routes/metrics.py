@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
 from app.api.dependencies import AgentDep, ContainerDep, SessionDep, UserDep, org_server
+from app.core import tracing
 from app.core.errors import AppError
 from app.models import Metric, Server
 from app.schemas.common import Page
@@ -29,12 +30,14 @@ def _range(start: datetime | None, end: datetime | None, minutes: int | None) ->
 
 @router.post("/ingest", response_model=IngestResult)
 async def ingest(event: MetricEventIn, principal: AgentDep, session: SessionDep, c: ContainerDep):
-    return await ingestion.ingest_events(session, principal.server, [event], c.queue)
+    with tracing.span(c.tracer_provider, "telemetry.ingest") as traceparent:
+        return await ingestion.ingest_events(session, principal.server, [event], traceparent)
 
 
 @router.post("/batch", response_model=IngestResult)
 async def batch(body: MetricBatchIn, principal: AgentDep, session: SessionDep, c: ContainerDep):
-    return await ingestion.ingest_events(session, principal.server, body.events, c.queue)
+    with tracing.span(c.tracer_provider, "telemetry.ingest") as traceparent:
+        return await ingestion.ingest_events(session, principal.server, body.events, traceparent)
 
 
 @router.get("", response_model=Page[MetricOut])

@@ -64,3 +64,22 @@ async def test_backpressure(q):
     with pytest.raises(QueueFull):
         await q.enqueue(Task("analyze_metrics", {}, queue="analyze:0"))
     await q.enqueue(Task("diagnose_incident", {}, queue=AI_QUEUE))  # bounded per queue
+
+
+async def test_positive_retry_delay_and_owner_fencing(q):
+    await q.enqueue(Task("index_document", {"doc": 1}, queue=AI_QUEUE))
+    first = await q.dequeue(timeout=0)
+    await q.retry_later(first, 0.15)
+    assert (await q.stats())["delayed"] == 1
+    assert await q.dequeue(timeout=0.04) is None
+    second = await q.dequeue(timeout=0.5)
+    assert second and second.id == first.id
+    # Stale workers must not remove, retry, or dead-letter a new owner's delivery.
+    await q.ack(first)
+    await q.dead_letter(first)
+    await q.retry_later(first, 0)
+    assert not await q.renew(first)
+    assert await q.renew(second)
+    assert (await q.stats())["inflight"] == 1
+    await q.ack(second)
+    assert (await q.stats())["inflight"] == 0

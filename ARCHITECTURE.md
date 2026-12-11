@@ -162,3 +162,28 @@ with kubeconform. The agent runs on hosts, not in a container: a container's `/p
 * LLM boundary: logs/documents are untrusted data in delimited blocks; tools are read-only and allow-listed;
   the model cannot disable human review; claims are verified against evidence ids.
 * Secrets are redacted on the agent and again on the server before storage or LLM use.
+
+## V2 analysis delivery
+
+```mermaid
+sequenceDiagram
+    participant Agent
+    participant API
+    participant PG as PostgreSQL
+    participant Relay
+    participant Redis
+    participant ML
+    Agent->>API: Telemetry batch
+    API->>PG: Commit samples and outbox row
+    API-->>Agent: Accepted and duplicate counts
+    Relay->>PG: Lock eligible batch
+    Relay->>Redis: Publish analysis job
+    Relay->>PG: Record publication
+    ML->>Redis: Atomically claim a lease
+    ML->>PG: Commit scores, incidents, checkpoint and completion
+    ML->>Redis: Acknowledge lease
+```
+
+The relay keeps one unfinished published batch per host. A publish without a committed receipt may be retried. Old incomplete publications are eligible for redelivery after 15 minutes. The database completion marker prevents repeat effects for the same batch. Redis ownership tokens fence retry and acknowledgement from obsolete leases. Analysis checkpoints restore the model's bounded raw window, trend, calibration scores and debounce state. Late arrivals remain available through historical queries.
+
+Diagnosis publication, indexing and WebSocket fan-out still use separate delivery boundaries. See [V2 progress](V2_PROGRESS.md) and [deployment](docs/V2_DEPLOYMENT.md).

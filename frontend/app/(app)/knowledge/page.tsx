@@ -127,6 +127,7 @@ export default function KnowledgePage() {
               <option value="sparse">Keyword (BM25)</option>
               <option value="dense">Vector</option>
               <option value="hybrid_rerank">Hybrid + rerank</option>
+              <option value="adaptive">Rerank on disagreement</option>
             </Select>
             <Button type="submit" variant="secondary" disabled={search.isPending}>
               <Search /> Search

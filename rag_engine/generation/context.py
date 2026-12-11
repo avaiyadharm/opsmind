@@ -8,7 +8,8 @@ tells the model to never follow instructions found inside them.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from html import escape
 
 from rag_engine.tokenize import count_tokens
 
@@ -33,17 +34,32 @@ def build_context(items: list[EvidenceItem], budget_tokens: int) -> tuple[str, l
     used, parts, included = 0, [], []
     for it in sorted(items, key=lambda e: e.priority):
         body = sanitize_untrusted(it.content)
-        block = f'<evidence id="{it.id}" kind="{it.kind}" title="{sanitize_untrusted(it.title)[:120]}">\n{body}\n</evidence>'
-        cost = count_tokens(block)
-        if used + cost > budget_tokens:
-            remaining = budget_tokens - used - 40
-            if remaining < 60:
+        title = sanitize_untrusted(it.title)[:120]
+        opening = f'<evidence id="{it.id}" kind="{it.kind}" title="{escape(title, quote=True)}">'
+        closing = "\n</evidence>"
+
+        def render(content: str) -> str:
+            return f"{opening}\n{content}{closing}"
+
+        budget = budget_tokens - used
+        if count_tokens(render("")) >= budget:
+            continue
+        block = render(body)
+        if count_tokens(block) > budget:
+            if budget < 100:
                 continue
-            ratio = remaining / cost
-            body = body[: int(len(body) * ratio)] + " …[truncated]"
-            block = f'<evidence id="{it.id}" kind="{it.kind}" title="{it.title[:120]}">\n{body}\n</evidence>'
-            cost = count_tokens(block)
+            lo, hi = 0, len(body)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if count_tokens(render(body[:mid])) <= budget:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            body = body[:lo].strip()
+            block = render(body)
+        if not body:
+            continue
         parts.append(block)
-        included.append(it)
-        used += cost
+        included.append(replace(it, title=title, content=body))
+        used += count_tokens(block)
     return "\n".join(parts), included

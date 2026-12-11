@@ -13,15 +13,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.container import Container
 from app.core.observability import metrics
-from app.models import AlertRule, Metric, Server
+from app.models import AlertRule, DetectorCheckpoint, Metric, Server
 from app.services import incident_service
 from app.services.events import Event, bus
+from ml_engine import checkpoint
 
 log = logging.getLogger("opsmind.analysis")
 OPS = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 RULE_METRIC_GROUP = {"cpu_usage": "cpu", "load_average": "cpu", "memory_usage": "memory", "disk_usage": "disk",
                      "network_sent": "network", "network_received": "network", "process_count": "processes"}
 _warm: set[str] = set()
+
+
+def reset_host(c: Container, server_id: str) -> None:
+    _warm.discard(server_id)
+    c.detector.reset_host(server_id)
 
 
 def _row(m: Metric) -> dict:
@@ -35,16 +41,27 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
     if server is None:
         return 0
     det = c.detector
-    if server_id not in _warm:  # cold start (worker restart): warm the window from the DB
-        hist = (await session.execute(select(Metric).where(Metric.server_id == server_id, Metric.event_id.notin_(event_ids))
-                                      .order_by(Metric.timestamp.desc()).limit(det.history))).scalars().all()
-        for m in reversed(hist):
-            await asyncio.to_thread(det.observe, server_id, _row(m))
+    rows = (await session.execute(select(Metric).where(Metric.server_id == server_id, Metric.event_id.in_(event_ids))
+                                  .order_by(Metric.timestamp, Metric.id))).scalars().all()
+    if not rows:
+        return 0
+    saved = await session.get(DetectorCheckpoint, server_id)
+    if server_id not in _warm:
+        restored = saved is not None and checkpoint.restore(det, server_id, saved.state)
+        if not restored:
+            if saved:
+                log.warning("Incompatible ML checkpoint for %s; warming from prior metrics", server_id)
+            hist = (await session.execute(select(Metric).where(Metric.server_id == server_id,
+                                                               Metric.timestamp < rows[0].timestamp)
+                                          .order_by(Metric.timestamp.desc(), Metric.id.desc()).limit(det.history))).scalars().all()
+            for m in reversed(hist):
+                await asyncio.to_thread(det.observe, server_id, _row(m))
         _warm.add(server_id)
-    rows = (await session.execute(select(Metric).where(Metric.event_id.in_(event_ids)).order_by(Metric.timestamp))).scalars().all()
     rules = (await session.execute(select(AlertRule).where(AlertRule.organization_id == server.organization_id,
                                                            AlertRule.enabled.is_(True)))).scalars().all()
     incidents = 0
+    updates: list[incident_service.IncidentUpdate] = []
+    events: list[Event] = []
     for m in rows:
         t0 = time.perf_counter()
         res = await asyncio.to_thread(det.observe, server_id, _row(m))  # CPU-bound -> thread, keeps loop responsive
@@ -53,14 +70,14 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
             continue
         m.anomaly_score, m.is_anomaly = res.score, res.is_anomaly
         if res.is_anomaly:
-            await bus.publish(Event("anomaly.detected", server.organization_id, {
+            events.append(Event("anomaly.detected", server.organization_id, {
                 "server_id": server_id, "t": res.timestamp.isoformat(), "score": res.score, "confirmed": res.confirmed,
                 "contributors": res.contributors}, server_id))
         # Only open incidents for confirmed AND explainable anomalies (at least one metric with
         # robust deviation >= 3); unexplained multivariate blips are recorded on the metric only.
         if res.confirmed and res.contributors:
             if await incident_service.record_anomaly(session, c.queue, server, m.timestamp, res.score, res.contributors,
-                                                     det.model_label):
+                                                     det.model_label, deferred=updates):
                 incidents += 1
         for r in rules:
             v = getattr(m, r.metric, None)
@@ -69,8 +86,18 @@ async def analyze_metrics(session: AsyncSession, c: Container, server_id: str, e
                     session, c.queue, server, m.timestamp, None,
                     [{"metric": RULE_METRIC_GROUP[r.metric], "deviation": None, "rule": r.name, "value": v}],
                     f"alert rule '{r.name}'", rule={"name": r.name, "severity": r.severity,
-                                                    "metric_group": RULE_METRIC_GROUP[r.metric]})
+                                                    "metric_group": RULE_METRIC_GROUP[r.metric]}, deferred=updates)
+    state = checkpoint.serialize(det, server_id)
+    if state is not None:
+        if saved is None:
+            session.add(DetectorCheckpoint(server_id=server_id, state=state))
+        else:
+            saved.state = state
     await session.commit()
+    for event in events:
+        await bus.publish(event)
+    for update in updates:
+        await update.publish(c.queue)
     return incidents
 
 

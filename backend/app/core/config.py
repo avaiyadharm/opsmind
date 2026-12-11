@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     max_request_bytes: int = 2_000_000
     max_upload_bytes: int = 10_000_000
 
+    otlp_traces_endpoint: str = ""
+    trace_sample_ratio: float = Field(default=0.05, ge=0, le=1)
+
     # Workers
     run_workers_inprocess: bool = True
     worker_concurrency: int = 2
@@ -64,6 +67,7 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     enable_reranker: bool = False
     llm_provider: Literal["deterministic", "ollama", "openai_compatible", "anthropic"] = "deterministic"
+    llm_hybrid_routing: bool = False
     llm_model: str = "llama3.2:3b"
     llm_base_url: str = "http://localhost:11434"
     llm_api_key: str = ""

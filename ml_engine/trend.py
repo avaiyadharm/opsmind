@@ -1,29 +1,19 @@
-"""Trend detection for slow-growing resources (memory leaks, filling disks).
+"""Time-based regression for sustained increases in memory or disk utilization.
 
-Point-anomaly models (Isolation Forest, autoencoders) score one sample at a time; during a
-slow leak every individual sample looks normal, so they react late. This detector looks at
-the *shape* of the recent series instead:
-
-1. Fit an ordinary-least-squares line to the last ``window`` values (O(window) per sample).
-   Default 36 samples (3 min), chosen by ``ml_engine.evaluation.trend_sweep``: fastest window
-   with no trend alarms on synthetic healthy data or on the real development-machine data.
-2. ``rise`` = slope × (window − 1): how much the metric climbed across the window.
-3. Fire when the climb is
-   * steady:          coefficient of determination R² ≥ ``min_r2`` (a ramp, not noise), and
-   * large:           rise ≥ ``min_rise`` percentage points (absolute floor), and
-   * unusual here:    rise ≥ the 99.5th percentile of this host's own rises seen during
-                      warm-up (per-host baselining, same idea as the anomaly threshold).
-
-Only upward trends fire: memory or disk *falling* is not a leak. Leaks slower than
-``min_rise`` per window are not caught here; threshold alert rules cover those.
+Each fit uses at most one bounded window per metric and host. The absolute rise
+and R² gates are calibrated on the original nominal window. Sleep and disconnection
+break continuity. Reported slopes use the actual observation times.
 """
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 
 import numpy as np
 
+from ml_engine.checkpoint import TrendState, ring
+from ml_engine.features.online_features import timestamp_seconds
 from ml_engine.features.windows import RingBuffer
 
 TREND_METRICS = {"memory_usage": "memory", "disk_usage": "disk"}
@@ -32,64 +22,110 @@ TREND_METRICS = {"memory_usage": "memory", "disk_usage": "disk"}
 @dataclass
 class TrendSignal:
     metric: str
-    rise: float  # percentage points across the window
+    rise: float
     slope_per_min: float
     r2: float
+    elapsed_seconds: float
+    max_interval_seconds: float
+    observations: int
 
 
 @dataclass
 class _HostState:
-    values: dict[str, RingBuffer[float]] = field(default_factory=dict)
+    values: dict[str, deque[tuple[float, float]]] = field(default_factory=dict)
     rises: dict[str, RingBuffer[float]] = field(default_factory=dict)
     seen: int = 0
+    latest: float = float("-inf")
 
 
-def linear_fit(y: np.ndarray) -> tuple[float, float]:
-    """Return (slope per sample, R²) of an OLS fit y = a + b·x, x = 0..n-1."""
-    n = len(y)
-    x = np.arange(n, dtype=float)
-    xm, ym = x.mean(), y.mean()
-    sxx = float(((x - xm) ** 2).sum())
-    sxy = float(((x - xm) * (y - ym)).sum())
-    syy = float(((y - ym) ** 2).sum())
-    if sxx == 0:
+def linear_fit(y: np.ndarray, x: np.ndarray | None = None) -> tuple[float, float]:
+    """OLS slope in units of x, and fraction of variance explained."""
+    if x is None:
+        x = np.arange(len(y), dtype=float)
+    xc, yc = x - x.mean(), y - y.mean()
+    sxx, syy = float(xc @ xc), float(yc @ yc)
+    if not sxx or not syy:
         return 0.0, 0.0
-    slope = sxy / sxx
-    r2 = (sxy * sxy) / (sxx * syy) if syy > 0 else 0.0
-    return slope, r2
+    sxy = float(xc @ yc)
+    return sxy / sxx, min(1.0, sxy * sxy / (sxx * syy))
 
 
 class TrendDetector:
     def __init__(self, window: int = 36, min_rise: float = 3.0, min_r2: float = 0.8, warmup: int = 360,
-                 host_quantile: float = 0.995, interval_seconds: float = 5.0) -> None:
+                 host_quantile: float = 0.995, interval_seconds: float = 5.0, max_gap_seconds: float | None = None) -> None:
+        if window < 2 or interval_seconds <= 0 or (max_gap_seconds is not None and max_gap_seconds <= 0):
+            raise ValueError("A trend requires at least two observations and positive time intervals")
         self.window, self.min_rise, self.min_r2 = window, min_rise, min_r2
         self.warmup, self.host_quantile, self.interval = warmup, host_quantile, interval_seconds
+        self.max_gap = max_gap_seconds if max_gap_seconds is not None else 4 * interval_seconds
         self._hosts: dict[str, _HostState] = {}
 
+    def snapshot(self, server_id: str) -> TrendState | None:
+        h = self._hosts.get(server_id)
+        if h is None:
+            return None
+        return TrendState(values={k: list(v) for k, v in h.values.items()},
+                          rises={k: v.to_list() for k, v in h.rises.items()}, seen=h.seen, latest=h.latest)
+
+    def restore(self, server_id: str, saved: TrendState) -> bool:
+        for key, points in saved.values.items():
+            if (key not in TREND_METRICS or len(points) > self.window
+                    or any(t > saved.latest or not 0 <= value <= 100 for t, value in points)
+                    or any(b[0] <= a[0] for a, b in zip(points, points[1:], strict=False))):
+                return False
+        if any(k not in TREND_METRICS.values() or len(v) > self.warmup for k, v in saved.rises.items()):
+            return False
+        self._hosts[server_id] = _HostState({k: deque(v, maxlen=self.window) for k, v in saved.values.items()},
+                                            {k: ring(v, max(1, self.warmup)) for k, v in saved.rises.items()},
+                                            saved.seen, saved.latest)
+        return True
+
+    def reset_host(self, server_id: str) -> None:
+        self._hosts.pop(server_id, None)
+
     def floor(self, server_id: str, metric: str) -> float:
-        """Rise needed to fire for this host: max(absolute floor, host's own 99.5th percentile)."""
         h = self._hosts.get(server_id)
         if h is None or h.seen < self.warmup or metric not in h.rises or len(h.rises[metric]) < 10:
             return self.min_rise
         return max(self.min_rise, float(np.quantile(h.rises[metric].to_list(), self.host_quantile)))
 
     def observe(self, server_id: str, row: dict) -> list[TrendSignal]:
+        t = timestamp_seconds(row["timestamp"])
         h = self._hosts.setdefault(server_id, _HostState())
+        if not np.isfinite(t) or t <= h.latest:
+            return []
+        h.latest = t
         h.seen += 1
-        signals: list[TrendSignal] = []
+        horizon = self.interval * (self.window - 1)
+        signals = []
         for col, metric in TREND_METRICS.items():
-            v = row.get(col)
-            if v is None or not np.isfinite(v):
+            value = row.get(col)
+            if value is None or not 0 <= value <= 100:
                 continue
-            buf = h.values.setdefault(col, RingBuffer(self.window))
-            buf.append(float(v))
-            if len(buf) < self.window:
+            if col not in h.values:
+                h.values[col] = deque(maxlen=self.window)
+            points = h.values[col]
+            if points and t - points[-1][0] > self.max_gap:
+                points.clear()
+            points.append((t, value))
+            # Keep one observation at or just before the left edge for irregular streams.
+            while len(points) > 2 and points[1][0] <= t - horizon:
+                points.popleft()
+            elapsed = t - points[0][0]
+            if len(points) < self.window and elapsed < horizon:
                 continue
-            slope, r2 = linear_fit(np.array(buf.to_list()))
-            rise = slope * (self.window - 1)
-            floor = self.floor(server_id, metric)
-            if h.seen <= self.warmup:  # learn what "normal drift" looks like on this host
-                h.rises.setdefault(metric, RingBuffer(self.warmup)).append(max(rise, 0.0))
-            if rise >= floor and r2 >= self.min_r2:
-                signals.append(TrendSignal(metric, round(rise, 2), round(slope * 60 / self.interval, 3), round(r2, 3)))
+            times, values = np.asarray(points).T
+            slope, r2 = linear_fit(values, times - times[0])
+            rise = slope * elapsed
+            # Up to one extra interval may bracket the nominal window. Compare
+            # against the floor using only the supported nominal duration.
+            tested_rise = slope * min(elapsed, horizon)
+            threshold = self.floor(server_id, metric)
+            if h.seen <= self.warmup:
+                if metric not in h.rises:
+                    h.rises[metric] = RingBuffer(self.warmup)
+                h.rises[metric].append(max(tested_rise, 0.0))
+            if tested_rise >= threshold and r2 >= self.min_r2:
+                signals.append(TrendSignal(metric, round(rise, 2), round(slope * 60, 3), round(r2, 3),
+                                           round(elapsed, 3), round(float(np.diff(times).max()), 3), len(points)))
         return signals

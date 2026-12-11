@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -9,7 +11,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import AdminDep, ContainerDep, SessionDep, UserDep
 from app.core.errors import Conflict, NotFound
 from app.core.security import hash_password
-from app.models import AlertRule, AuditLog, Membership, Organization, User
+from app.models import AlertRule, AnalysisOutbox, AuditLog, Membership, Organization, Server, User
 from app.schemas.auth import InviteIn
 from app.schemas.incidents import AlertRuleIn, AlertRuleOut
 from app.services.audit import audit
@@ -133,7 +135,17 @@ async def audit_logs(user: AdminDep, session: SessionDep, page: int = Query(1, g
 
 
 @router.get("/system/queue")
-async def queue_status(user: AdminDep, c: ContainerDep):
-    dead = await c.queue.dead_letters(20)
-    return {"stats": await c.queue.stats(), "dead_letters": [{"kind": t.kind, "key": t.key, "attempts": t.attempts,
-                                                              "error": t.last_error} for t in dead]}
+async def queue_status(user: AdminDep, session: SessionDep):
+    scoped = select(AnalysisOutbox).join(Server, Server.id == AnalysisOutbox.server_id).where(
+        Server.organization_id == user.organization_id)
+    outstanding = (await session.execute(
+        scoped.with_only_columns(func.count(), func.min(AnalysisOutbox.created_at))
+        .where(AnalysisOutbox.completed_at.is_(None), AnalysisOutbox.failed_at.is_(None))
+    )).one()
+    failed = scoped.where(AnalysisOutbox.failed_at.is_not(None))
+    dead_count = await session.scalar(failed.with_only_columns(func.count()))
+    dead = (await session.scalars(failed.order_by(AnalysisOutbox.failed_at.desc()).limit(20))).all()
+    age = max(0, int((datetime.now(UTC) - outstanding[1]).total_seconds())) if outstanding[1] else 0
+    return {"stats": {"outstanding": outstanding[0], "oldest_age_seconds": age, "dead": dead_count},
+            "dead_letters": [{"kind": "analyze_metrics", "key": f"analysis-outbox:{item.id}",
+                              "attempts": item.attempts, "error": item.last_error} for item in dead]}

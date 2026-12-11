@@ -17,3 +17,9 @@ Redis, Qdrant, PyTorch, scikit-learn, Next.js, TypeScript, Docker, GitHub Action
 All figures come from benchmarks and evaluations run locally (docs/BENCHMARKS.md, docs/ML_EVALUATION.md,
 docs/RAG_EVALUATION.md). ML/RAG figures use synthetic data, a self-authored query set and ~1 hour of real
 telemetry from one machine; say so if asked. No LLM was evaluated end to end.
+
+## V2 bullets
+
+- Built a concurrent infrastructure-monitoring pipeline with FastAPI, PostgreSQL and Redis, using a transactional outbox, lease-based task ownership and versioned detector checkpoints.
+- Improved timestamp-aware anomaly detection and evaluated Isolation Forest and robust Z-scores on held-out public NAB CPU telemetry alongside synthetic tests.
+- Added evidence-checked AI responses and adaptive BM25/vector reranking to a Next.js dashboard with authenticated real-time WebSocket updates.

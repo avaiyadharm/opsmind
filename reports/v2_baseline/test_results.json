@@ -1,0 +1,9 @@
+{
+  "sqlite_passed": 131,
+  "sqlite_skipped": 5,
+  "coverage_percent": 82,
+  "postgres_and_redis_passed": 33,
+  "lint": "passed",
+  "mypy": "passed",
+  "method": "pytest --cov on local Python and separate disposable PostgreSQL and Redis integration job"
+}

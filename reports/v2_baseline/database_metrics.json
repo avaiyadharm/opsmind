@@ -1,0 +1,5 @@
+{
+  "sqlite_migration": "0003 applied",
+  "postgres_migration": "0003 through test setup",
+  "query_profile": "historical pg_trgm timings retained in docs/BENCHMARKS.md and not re-measured in this run"
+}

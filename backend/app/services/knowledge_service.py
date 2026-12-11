@@ -78,27 +78,38 @@ def _record(r: KnowledgeChunk, doc: KnowledgeDocument) -> ChunkRecord:
     return ChunkRecord(r.id, doc.id, doc.organization_id, doc.title, r.heading, r.text, doc.document_type, r.page, r.ordinal)
 
 
-async def ensure_loaded(session: AsyncSession, c: Container, org_id: str) -> None:
-    """Populate the in-memory chunk cache (BM25 + citation text) from the DB on first use."""
+async def ensure_loaded(session: AsyncSession, c: Container, org_id: str) -> set[str]:
+    """Reconcile the local text cache with PostgreSQL across API and worker processes."""
     rag = await c.rag()
-    if rag.chunks.loaded(org_id):
-        return
-    rows = (await session.execute(select(KnowledgeChunk, KnowledgeDocument).join(KnowledgeDocument)
-                                  .where(KnowledgeChunk.organization_id == org_id,
-                                         KnowledgeDocument.processing_status == "indexed"))).all()
-    rag.chunks.add([_record(ch, doc) for ch, doc in rows])
-    if not rows:
-        rag.chunks._chunks.setdefault(org_id, {})
+    async with c.knowledge_cache_lock:
+        indexed = set(await session.scalars(
+            select(KnowledgeDocument.id).where(
+                KnowledgeDocument.organization_id == org_id, KnowledgeDocument.processing_status == "indexed",
+            )
+        ))
+        cached = {chunk.document_id for chunk in rag.chunks.all(org_id)}
+        for removed in cached - indexed:
+            rag.chunks.remove_document(org_id, removed)
+        missing = indexed - cached
+        if missing:
+            rows = (await session.execute(
+                select(KnowledgeChunk, KnowledgeDocument).join(KnowledgeDocument).where(
+                    KnowledgeChunk.organization_id == org_id, KnowledgeDocument.id.in_(missing),
+                    KnowledgeDocument.organization_id == org_id, KnowledgeDocument.processing_status == "indexed",
+                )
+            )).all()
+            rag.chunks.add([_record(chunk, doc) for chunk, doc in rows])
+    return indexed
 
 
 async def search(session: AsyncSession, c: Container, org_id: str, query: str, mode: str = "hybrid", top_k: int = 5,
                  document_types: list[str] | None = None):
-    await ensure_loaded(session, c, org_id)
+    indexed = await ensure_loaded(session, c, org_id)
     rag = await c.rag()
     if mode == "hybrid_rerank" and rag.reranker is None:
         mode = "hybrid"
-    results = await asyncio.to_thread(rag.search, org_id, query, mode, top_k, 20, document_types)
-    return results, dict(rag.last_timings), rag
+    results, timings = await asyncio.to_thread(rag.search_with_timings, org_id, query, mode, top_k, 20, document_types)
+    return [hit for hit in results if hit.chunk.document_id in indexed], timings, rag
 
 
 async def delete_document(session: AsyncSession, c: Container, org_id: str, document_id: str) -> None:

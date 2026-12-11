@@ -77,3 +77,12 @@ queries returning 404 cross-tenant, hashed agent tokens, redaction, upload valid
 
 **What would you do next?** TimescaleDB/partitioning, ML worker sharding, an LLM-judge groundedness eval,
 OpenTelemetry tracing, Kubernetes manifests, real labelled incident data.
+
+## V2 discussion points
+
+- **Why put the work record in PostgreSQL?** An API process can exit after a telemetry commit and before a Redis write. Insert the analysis work in the same transaction as the samples, then let a relay retry publication. Explain the separate crash window between publication and recording its receipt.
+- **What makes retries safe?** A Redis lease identifies the delivery. A PostgreSQL completion marker records durable analysis effects. A stale Redis worker cannot acknowledge another worker's delivery. A second delivery that sees completed analysis leaves persisted incident counts alone.
+- **Why use elapsed time in the trend detector?** Index-based regression assumes equal intervals and can misread sleep or disconnection as a gradual increase. V2 fits elapsed seconds, restarts the window after long gaps, and retains R² and the operational rise threshold.
+- **How did the public evaluation change the conclusion?** The NAB adapter uses native units and holds out later observations. The fixed calibration detected each held-out event in two CPU series, yet detected very few labelled points. Small independently sourced samples exposed a weakness hidden by high synthetic scores.
+- **How is a claimed metric checked?** The assistant verifies that the cited source is current telemetry and contains the displayed excerpt. Historical and documentation excerpts are displayed under their own labels. Hypotheses remain unverified and require a current evidence reference.
+- **How does a trace cross processes?** The ingest span writes an internal W3C trace header to its outbox row. The relay makes a child span and copies context to the task. The worker continues that trace from the queued task. The SDK uses bounded asynchronous export.
