@@ -112,5 +112,5 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f infrastructure/docker/backend.Dockerfile -t opsmind-backend:ci .
-      - run: docker build -f infrastructure/docker/frontend.Dockerfile -t opsmind-frontend:ci .
+      - name: Verify Docker Compose services and frontend proxy
+        run: OPSMIND_COMPOSE_PULL=1 bash scripts/test_compose.sh

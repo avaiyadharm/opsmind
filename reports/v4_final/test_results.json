@@ -2,7 +2,8 @@
   "full_python_suite": {
     "passed": 158,
     "skipped": 6,
-    "coverage_percent": 82
+    "coverage_percent": 82,
+    "scope": "before PyJWT update and removal of the unused orjson dependency"
   },
   "postgres_redis": {
     "passed": 46,
@@ -30,7 +31,7 @@
     "embeddings": "hashing"
   },
   "python_audit_policy": {
-    "documented_exceptions": 29,
+    "documented_exceptions": 8,
     "blocks_new_findings": true,
     "blocks_expired_exceptions": true
   },
@@ -38,5 +39,10 @@
     "passed": 1,
     "screenshots": 8,
     "data": "simulated"
+  },
+  "pyjwt_compatibility": {
+    "version": "2.15.1",
+    "passed": 8,
+    "scope": "REST authentication and WebSocket authorization"
   }
 }
