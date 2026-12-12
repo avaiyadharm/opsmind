@@ -37,7 +37,9 @@ Follow a synthetic CPU spike from live telemetry to a generated incident, cited 
 
 ## Application showcase
 
-![OpsMind V4 dark infrastructure overview showing fleet utilization, recent incidents, and four simulated hosts](docs/screenshots/v4/01-overview-dark.png)
+![OpsMind V4 dark infrastructure overview showing fleet utilization, recent incidents, and four simulated hosts](docs/screenshots/redesign/01-overview-dark.png)
+
+View the [mobile overview](docs/screenshots/redesign/09-overview-mobile.png) and [mobile navigation](docs/screenshots/redesign/10-navigation-mobile.png). Earlier workspace captures appear in the gallery below.
 
 The screenshots show the running V4 application with simulated telemetry and seeded incidents. The demo uses deterministic diagnosis.
 
@@ -46,7 +48,7 @@ The screenshots show the running V4 application with simulated telemetry and see
 
 | Light theme | Server metrics and processes |
 | --- | --- |
-| ![Infrastructure overview in light mode](docs/screenshots/v4/02-overview-light.png) | ![Server detail with CPU, memory, network, and process data](docs/screenshots/v4/03-server-detail.png) |
+| ![Infrastructure overview in light mode](docs/screenshots/redesign/02-overview-light.png) | ![Server detail with CPU, memory, network, and process data](docs/screenshots/v4/03-server-detail.png) |
 
 | Incident diagnosis | AI assistant |
 | --- | --- |

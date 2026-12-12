@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Area, AreaChart, Brush, CartesianGrid, Line, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { fmtBytesRate, fmtTime } from "@/lib/utils";
@@ -35,6 +36,7 @@ interface Props {
 }
 
 export function MetricChart({ data, series, unit = "%", height = 220, domain, brush, anomalies, withDate }: Props) {
+  const gradientPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const fmt = (v: number) => (unit === "bytes" ? fmtBytesRate(v) : unit === "%" ? `${Math.round(v)}%` : `${Math.round(v * 10) / 10}`);
   const yDomain = domain ?? (unit === "%" ? [0, 100] : [0, "auto"]);
   const first = series[0]?.key;
@@ -44,8 +46,8 @@ export function MetricChart({ data, series, unit = "%", height = 220, domain, br
         <AreaChart data={data} margin={{ top: 6, right: 8, left: -8, bottom: 0 }}>
           <defs>
             {series.map((s) => (
-              <linearGradient key={s.key} id={`g-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={s.color ?? "hsl(var(--primary))"} stopOpacity={0.25} />
+              <linearGradient key={s.key} id={`${gradientPrefix}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={s.color ?? "hsl(var(--primary))"} stopOpacity={0.15} />
                 <stop offset="100%" stopColor={s.color ?? "hsl(var(--primary))"} stopOpacity={0} />
               </linearGradient>
             ))}
@@ -84,7 +86,6 @@ export function MetricChart({ data, series, unit = "%", height = 220, domain, br
                 dot={false}
                 strokeWidth={1.5}
                 isAnimationActive={false}
-                connectNulls
               />
             ) : (
               <Area
@@ -93,18 +94,17 @@ export function MetricChart({ data, series, unit = "%", height = 220, domain, br
                 dataKey={s.key}
                 name={s.label}
                 stroke={s.color}
-                fill={`url(#g-${s.key})`}
+                fill={`url(#${gradientPrefix}-${s.key})`}
                 strokeWidth={1.6}
                 dot={false}
                 isAnimationActive={false}
-                connectNulls
               />
             ),
           )}
           {anomalies &&
             first &&
             data
-              .filter((d) => d.anomaly)
+              .filter((d) => d.anomaly && Number.isFinite(d[first]))
               .map((d, i) => <ReferenceDot key={i} x={d.t as string} y={d[first] as number} r={3} fill="hsl(var(--danger))" stroke="none" />)}
           {brush && data.length > 20 && (
             <Brush dataKey="t" height={18} stroke="hsl(var(--border))" fill="hsl(var(--panel))" tickFormatter={() => ""} travellerWidth={8} />

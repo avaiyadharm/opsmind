@@ -3,13 +3,13 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border bg-panel", className)} {...p} />;
+  return <div className={cn("min-w-0 rounded-xl border bg-panel", className)} {...p} />;
 }
 export function CardHeader({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("flex items-center justify-between gap-3 px-4 pt-4", className)} {...p} />;
 }
 export function CardTitle({ className, ...p }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("text-sm font-medium text-foreground", className)} {...p} />;
+  return <h3 className={cn("text-sm font-semibold tracking-tight text-foreground", className)} {...p} />;
 }
 export function CardDescription({ className, ...p }: React.HTMLAttributes<HTMLParagraphElement>) {
   return <p className={cn("text-xs text-muted-foreground", className)} {...p} />;
@@ -59,7 +59,7 @@ export function Label({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelEl
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
+  return <div aria-hidden="true" className={cn("motion-safe:animate-pulse rounded-md bg-muted", className)} />;
 }
 
 const TONES = {
@@ -118,7 +118,7 @@ export function EmptyState({ icon, title, children }: { icon?: React.ReactNode; 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const msg = error instanceof Error ? error.message : "Something went wrong";
   return (
-    <div className="rounded-lg border border-danger/30 bg-danger/5 p-4 text-sm">
+    <div role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-4 text-sm">
       <p className="font-medium text-danger">Could not load data</p>
       <p className="mt-1 text-muted-foreground">{msg}</p>
       {onRetry && (
@@ -132,13 +132,13 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-4">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[25px] leading-tight font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </div>
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }
 
@@ -163,7 +163,7 @@ export function Stat({
       </div>
       <div
         className={cn(
-          "mt-2 text-2xl font-semibold tabular",
+          "mt-2 text-[27px] leading-tight font-semibold tracking-tight tabular",
           tone === "danger" && "text-danger",
           tone === "success" && "text-success",
           tone === "warning" && "text-warning",
@@ -191,13 +191,13 @@ export function Meter({ value, className }: { value: number | null | undefined; 
 
 export function Table({ className, ...p }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto">
+    <div className="min-w-0 overflow-x-auto">
       <table className={cn("w-full text-sm", className)} {...p} />
     </div>
   );
 }
 export function Th({ className, ...p }: React.ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("h-9 whitespace-nowrap border-b px-3 text-left text-xs font-medium text-muted-foreground", className)} {...p} />;
+  return <th className={cn("h-9 whitespace-nowrap border-b bg-muted/60 px-3 text-left text-xs font-medium text-muted-foreground", className)} {...p} />;
 }
 export function Td({ className, ...p }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return <td className={cn("h-10 border-b px-3 align-middle", className)} {...p} />;

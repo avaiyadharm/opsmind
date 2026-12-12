@@ -102,18 +102,24 @@ export default function ServiceMapPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Service map"
-        description="Declared service dependencies (arrows point from a service to what it depends on). Nodes on servers with active incidents are red; services that transitively depend on them are amber."
-      />
+      <PageHeader title="Service map" description="Explore declared dependencies and the services affected by active incidents." />
       {graph.error && <ErrorState error={graph.error} />}
       {graph.data?.cycle && (
         <div className="mb-3 rounded-md border border-warning/30 bg-warning/5 p-2 text-sm text-warning">
           Dependency cycle detected: {graph.data.cycle.join(" → ")}
         </div>
       )}
+      <ul aria-label="Map legend" className="mb-3 flex flex-wrap items-center gap-2">
+        <li>
+          <Badge tone="danger">Direct impact</Badge>
+        </li>
+        <li>
+          <Badge tone="warning">Dependent service</Badge>
+        </li>
+        <li className="text-xs text-muted-foreground">Arrows point to dependencies</li>
+      </ul>
       <div className="grid gap-4 xl:grid-cols-4">
-        <Card className="h-[560px] overflow-hidden xl:col-span-3">
+        <Card className="h-[min(560px,65dvh)] min-h-80 overflow-hidden xl:col-span-3">
           {graph.isLoading ? (
             <Skeleton className="h-full" />
           ) : nodes.length === 0 ? (

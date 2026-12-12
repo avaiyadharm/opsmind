@@ -1,8 +1,10 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { usePathname, useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+import * as Dialog from "@radix-ui/react-dialog";
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
@@ -15,7 +17,7 @@ import type { Me } from "@/types/api";
 /** Protected shell: restores the session from the httpOnly refresh cookie, then loads /auth/me. */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const path = usePathname();
+  const reduceMotion = useReducedMotion();
   const { accessToken, me, ready, setMe, setReady } = useAuth();
   const [mobileNav, setMobileNav] = useState(false);
   useLiveConnection();
@@ -63,24 +65,43 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r bg-panel/50 lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r bg-panel lg:block">
         <Sidebar />
       </aside>
-      {mobileNav && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMobileNav(false)}>
-          <div className="absolute inset-0 bg-black/50" />
-          <aside className="absolute left-0 top-0 h-full w-64 border-r bg-panel" onClick={(e) => e.stopPropagation()}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-panel focus:p-3">
+        Skip to content
+      </a>
+      <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/55 lg:hidden" />
+          <Dialog.Content
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              document.getElementById("open-mobile-navigation")?.focus();
+            }}
+            className="fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] border-r bg-panel lg:hidden"
+          >
+            <Dialog.Title className="sr-only">Main navigation</Dialog.Title>
+            <Dialog.Description className="sr-only">Choose an OpsMind workspace.</Dialog.Description>
+            <Dialog.Close className="absolute right-3 top-6 rounded p-1 text-sm text-muted-foreground hover:bg-accent" aria-label="Close navigation">
+              ×
+            </Dialog.Close>
             <Sidebar onNavigate={() => setMobileNav(false)} />
-          </aside>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMobileNav(true)} />
-        <AnimatePresence mode="wait">
-          <motion.main key={path} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }} className="flex-1 p-4 md:p-6">
-            {children}
-          </motion.main>
-        </AnimatePresence>
+        <motion.main
+          id="main-content"
+          tabIndex={-1}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: reduceMotion ? 0 : 0.15 }}
+          className="mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6 xl:p-8"
+        >
+          {children}
+        </motion.main>
       </div>
     </div>
   );

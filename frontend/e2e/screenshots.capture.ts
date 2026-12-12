@@ -59,4 +59,13 @@ test("capture README screenshots", async ({ page }) => {
   await page.getByRole("heading", { name: "Organization job queue" }).waitFor();
   await settle(page, 800);
   await page.screenshot({ path: out("08-analysis-queue") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/overview");
+  await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
+  await settle(page, 1000);
+  await page.screenshot({ path: out("09-overview-mobile") });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog", { name: "Main navigation" }).waitFor();
+  await page.screenshot({ path: out("10-navigation-mobile") });
 });

@@ -85,3 +85,18 @@ test("organization admins can inspect the AI job queue", async ({ page }) => {
   await expect(page.getByText("ai outstanding", { exact: true })).toBeVisible();
   await expect(page.getByText("ai dead", { exact: true })).toBeVisible();
 });
+
+test("mobile navigation opens as a dialog and closes with Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "viewer");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const navigation = page.getByRole("dialog", { name: "Main navigation" });
+  await expect(navigation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(navigation).toHaveCount(0);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await navigation.getByRole("link", { name: "Servers", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Servers", exact: true })).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

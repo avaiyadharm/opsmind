@@ -99,10 +99,10 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] flex-col">
+    <div className="flex h-[calc(100dvh-6rem)] min-h-[480px] flex-col">
       <PageHeader
         title="AI assistant"
-        description="Answers are grounded in your telemetry, incidents, logs and knowledge base via read-only tools. It cannot run commands or change anything."
+        description="Investigate telemetry, incidents and runbooks using read-only tools."
         actions={
           <>
             <Select value={serverId} onChange={(e) => setServerId(e.target.value)} aria-label="Server scope">
@@ -120,7 +120,7 @@ export default function AssistantPage() {
         }
       />
       <Card className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 scrollbar-thin">
+        <div role="log" aria-label="Conversation" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 scrollbar-thin">
           {msgs.length === 0 && (
             <div className="mx-auto max-w-2xl py-8 text-center">
               <Sparkles className="mx-auto size-8 text-violet" />
@@ -151,7 +151,7 @@ export default function AssistantPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className={`markdown text-sm ${m.error ? "text-danger" : ""}`}>
+                  <div className={`markdown break-words text-sm ${m.error ? "text-danger" : ""}`}>
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
                   </div>
                 )}
@@ -167,7 +167,7 @@ export default function AssistantPage() {
                   </div>
                 )}
                 {m.evidence && m.evidence.length > 0 && (
-                  <details className="mt-2 text-xs">
+                  <details className="mt-3 rounded-lg border bg-muted/35 p-3 text-xs">
                     <summary className="cursor-pointer text-muted-foreground">Sources ({m.evidence.length})</summary>
                     <ul className="mt-1 space-y-1">
                       {m.evidence.map((e) => (

@@ -20,12 +20,18 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: "/opsmind-tab-black.png", sizes: "64x64", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/opsmind-tab-white.png", sizes: "64x64", type: "image/png", media: "(prefers-color-scheme: dark)" },
+    ],
+  },
   title: { default: "OpsMind", template: "%s · OpsMind" },
   description: "AI-powered infrastructure monitoring, anomaly detection and root cause analysis",
 };
 
-// Apply the saved theme before paint (avoids a light/dark flash). Dark is the default.
-const themeScript = `try{var t=localStorage.getItem('opsmind-theme');document.documentElement.classList.toggle('dark',t?t==='dark':true)}catch(e){document.documentElement.classList.add('dark')}`;
+// Apply the saved theme before paint (avoids a light/dark flash). Use the system preference when no selection is saved.
+const themeScript = `try{var t=localStorage.getItem('opsmind-theme');document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){document.documentElement.classList.add('dark')}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

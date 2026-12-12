@@ -16,7 +16,27 @@ import { useUI } from "@/stores/ui";
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(true);
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
+  useEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setDark(root.classList.contains("dark")));
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    setDark(root.classList.contains("dark"));
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      try {
+        const value = localStorage.getItem("opsmind-theme");
+        if (value === "dark" || value === "light") return;
+      } catch {
+        // The system preference is still available.
+      }
+      root.classList.toggle("dark", media.matches);
+    };
+    media.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", sync);
+    };
+  }, []);
   const toggle = () => {
     const next = !dark;
     document.documentElement.classList.toggle("dark", next);
@@ -77,7 +97,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
-      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenu} aria-label="Open navigation">
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenu} id="open-mobile-navigation" aria-label="Open navigation">
         <MenuIcon />
       </Button>
       <form onSubmit={search} className="relative max-w-sm flex-1">
@@ -119,7 +139,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <Menu>
           <MenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="User menu">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-violet/80 text-xs font-semibold text-white">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                 {me?.user.name?.[0]?.toUpperCase() ?? <User className="size-3" />}
               </div>
             </Button>
@@ -135,6 +155,18 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             <MenuSeparator />
             <MenuItem onSelect={() => router.push("/settings")}>
               <User /> Settings
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                try {
+                  localStorage.removeItem("opsmind-theme");
+                } catch {
+                  /* storage unavailable */
+                }
+                document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+              }}
+            >
+              <Sun /> Use system theme
             </MenuItem>
             <MenuItem onSelect={logout} className="text-danger">
               <LogOut /> Sign out
