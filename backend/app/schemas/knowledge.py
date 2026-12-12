@@ -72,6 +72,8 @@ class ChatOut(BaseModel):
     model_name: str
     insufficient_evidence: bool
     trace: list[dict[str, Any]]
+    mode: str = "operational"
+    fallback_reason: str | None = None
 
 
 class DiagnoseIn(BaseModel):

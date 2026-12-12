@@ -18,7 +18,13 @@ export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const r = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const r = await fetch("/api/v1/auth/refresh", {
+          signal: AbortSignal.timeout(7_000),
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
         if (!r.ok) return null;
         const t = (await r.json()) as Tokens;
         useAuth.getState().setToken(t.access_token);
@@ -45,6 +51,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const r = await fetch(`/api/v1${path}`, { ...init, headers, body, credentials: "include" });
   if (r.status === 401 && retry && !path.startsWith("/auth/login")) {
     const t = await refreshAccessToken();
+    init.signal?.throwIfAborted();
     if (t) return api<T>(path, init, false);
     useAuth.getState().clear();
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) window.location.href = "/login";

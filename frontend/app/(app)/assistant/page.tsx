@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Bot, Send, Sparkles, User, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -8,7 +9,7 @@ import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, PageHeader, Select, Textarea } from "@/components/ui/primitives";
 import { useServerList } from "@/hooks/useServers";
-import { useAuth } from "@/stores/auth";
+import { api } from "@/services/api";
 import type { EvidenceRef } from "@/types/api";
 
 interface Msg {
@@ -18,6 +19,8 @@ interface Msg {
   tools?: string[];
   model?: string;
   insufficient?: boolean;
+  mode?: string;
+  fallback?: string;
   error?: boolean;
 }
 const SUGGESTIONS = [
@@ -28,7 +31,15 @@ const SUGGESTIONS = [
   "What documentation is relevant to No space left on device?",
   "What should an administrator investigate next?",
 ];
-const STORE_KEY = "opsmind-chat";
+interface ChatResponse {
+  answer: string;
+  evidence: EvidenceRef[];
+  tools_used: string[];
+  model_name: string;
+  insufficient_evidence: boolean;
+  mode?: string;
+  fallback_reason?: string | null;
+}
 
 export default function AssistantPage() {
   const servers = useServerList();
@@ -37,64 +48,71 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const active = useRef<AbortController | null>(null);
+  const provider = useQuery({
+    queryKey: ["assistant-provider"],
+    queryFn: ({ signal }) => api<{ provider: string; model: string; healthy: boolean }>("/ai/status", { signal }),
+    staleTime: 30_000,
+    retry: false,
+  });
+  useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
-    try {
-      setMsgs(JSON.parse(sessionStorage.getItem(STORE_KEY) ?? "[]"));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(msgs.slice(-30)));
-    } catch {
-      /* ignore */
-    }
-    end.current?.scrollIntoView({ behavior: "smooth" });
+    end.current?.scrollIntoView({ behavior: "auto" });
   }, [msgs]);
 
+  function clear() {
+    active.current?.abort();
+    active.current = null;
+    setBusy(false);
+    setMsgs([]);
+  }
+
   async function ask(text: string) {
-    if (!text.trim() || busy) return;
-    const history = msgs.map(({ role, content }) => ({ role, content }));
+    if (!text.trim() || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const history = msgs
+      .filter((msg) => msg.role === "user" || (msg.mode === "general" && !msg.fallback))
+      .slice(-10)
+      .map(({ role, content }) => ({ role, content }));
     setMsgs((m) => [...m, { role: "user", content: text }, { role: "assistant", content: "" }]);
     setInput("");
     setBusy(true);
+    const timer = window.setTimeout(() => controller.abort(), 50_000);
     try {
-      // NDJSON streaming: meta line, then text deltas
-      const r = await fetch("/api/v1/ai/chat", {
+      const reply = await api<ChatResponse>("/ai/chat", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${useAuth.getState().accessToken}` },
-        body: JSON.stringify({ message: text, history, server_id: serverId || null, stream: true }),
+        signal: controller.signal,
+        json: { message: text, history, server_id: serverId || null },
       });
-      if (!r.ok || !r.body) throw new Error((await r.json().catch(() => null))?.error?.message ?? `HTTP ${r.status}`);
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const ev = JSON.parse(line);
-          setMsgs((m) => {
-            const copy = [...m];
-            const last = { ...copy[copy.length - 1] };
-            if (ev.type === "meta")
-              Object.assign(last, { evidence: ev.evidence, tools: ev.tools_used, model: ev.model_name, insufficient: ev.insufficient_evidence });
-            if (ev.type === "delta") last.content += ev.text;
-            copy[copy.length - 1] = last;
-            return copy;
-          });
-        }
-      }
+      if (active.current !== controller) return;
+      setMsgs((m) => [
+        ...m.slice(0, -1),
+        {
+          role: "assistant",
+          content: reply.answer,
+          evidence: reply.evidence,
+          tools: reply.tools_used,
+          model: reply.model_name,
+          mode: reply.mode,
+          fallback: reply.fallback_reason ?? undefined,
+          insufficient: reply.insufficient_evidence,
+        },
+      ]);
     } catch (e) {
-      setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: `Request failed: ${e instanceof Error ? e.message : "unknown error"}`, error: true }]);
+      if (active.current !== controller) return;
+      const message = controller.signal.aborted
+        ? "The request timed out. Try again or narrow the question to one server."
+        : e instanceof Error
+          ? e.message
+          : "The assistant could not complete this request.";
+      setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: message, error: true }]);
     } finally {
-      setBusy(false);
+      window.clearTimeout(timer);
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -105,7 +123,19 @@ export default function AssistantPage() {
         description="Investigate telemetry, incidents and runbooks using read-only tools."
         actions={
           <>
-            <Select value={serverId} onChange={(e) => setServerId(e.target.value)} aria-label="Server scope">
+            {provider.data && (
+              <Badge tone={provider.data.healthy ? "neutral" : "warning"} title={provider.data.model}>
+                {provider.data.provider === "deterministic" ? "Local rules" : provider.data.healthy ? provider.data.model : "Model unavailable"}
+              </Badge>
+            )}
+            <Select
+              value={serverId}
+              onChange={(e) => {
+                clear();
+                setServerId(e.target.value);
+              }}
+              aria-label="Server scope"
+            >
               <option value="">All servers</option>
               {servers.data?.items.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -113,7 +143,7 @@ export default function AssistantPage() {
                 </option>
               ))}
             </Select>
-            <Button variant="ghost" size="sm" onClick={() => setMsgs([])}>
+            <Button variant="ghost" size="sm" onClick={clear}>
               Clear
             </Button>
           </>
@@ -145,11 +175,9 @@ export default function AssistantPage() {
               </div>
               <div className="min-w-0 flex-1">
                 {m.role === "assistant" && m.content === "" && busy && i === msgs.length - 1 ? (
-                  <div className="flex gap-1 pt-2">
-                    {[0, 1, 2].map((d) => (
-                      <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: `${d * 120}ms` }} />
-                    ))}
-                  </div>
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Preparing your answer…
+                  </p>
                 ) : (
                   <div className={`markdown break-words text-sm ${m.error ? "text-danger" : ""}`}>
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
@@ -158,6 +186,8 @@ export default function AssistantPage() {
                 {m.role === "assistant" && m.model && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     <Badge tone="violet">{m.model}</Badge>
+                    {m.mode && <Badge>{m.mode}</Badge>}
+                    {m.fallback && <Badge tone="warning">Fallback</Badge>}
                     {m.insufficient && <Badge tone="warning">insufficient evidence</Badge>}
                     {m.tools?.map((t) => (
                       <Badge key={t}>
@@ -193,6 +223,7 @@ export default function AssistantPage() {
         >
           <Textarea
             rows={1}
+            maxLength={4000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask a question…"

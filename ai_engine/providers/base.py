@@ -29,6 +29,9 @@ class LLMProvider(abc.ABC):
     @abc.abstractmethod
     async def complete(self, messages: list[Message], json_mode: bool = False, max_tokens: int = 1200) -> str: ...
 
+    async def complete_structured(self, messages: list[Message], schema: dict, max_tokens: int) -> str:
+        return await self.complete(messages, json_mode=True, max_tokens=max_tokens)
+
     async def health(self) -> bool:
         return True
 
@@ -86,6 +89,16 @@ class GuardedProvider(LLMProvider):
             raise
         self.breaker.success()
         return out
+
+    async def complete_structured(self, messages: list[Message], schema: dict, max_tokens: int) -> str:
+        self.breaker.before()
+        try:
+            answer = await self.inner.complete_structured(messages, schema, max_tokens)
+        except Exception:
+            self.breaker.failure()
+            raise
+        self.breaker.success()
+        return answer
 
     async def health(self) -> bool:
         return self.breaker.state != "open" and await self.inner.health()

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_engine.assistant import Assistant
 from ai_engine.context import IncidentContext
 from ai_engine.diagnosis import DiagnosisEngine
-from ai_engine.tools.registry import Tool, ToolRegistry
+from ai_engine.tools.registry import Tool, ToolRegistry, metric_key, ranked_metric
 from app.core.container import Container
 from app.core.observability import metrics
 from app.models import AIDiagnosis, Incident, IncidentEvidence, LogEntry, Metric, ProcessSnapshot, Server
@@ -106,37 +107,68 @@ async def diagnose(session: AsyncSession, c: Container, incident_id: str, org_id
 def build_assistant(session: AsyncSession, c: Container, org_id: str) -> Assistant:
     """Read-only tools scoped to the caller's organisation."""
 
-    async def fleet_metrics(server_id: str | None = None) -> list[EvidenceItem]:
+    async def fleet_metrics(query: str = "", server_id: str | None = None) -> list[EvidenceItem]:
         q = select(Server).where(Server.organization_id == org_id)
         if server_id:
             q = q.where(Server.id == server_id)
-        servers = (await session.execute(q.limit(25))).scalars().all()
+        if re.search(r"\b(avg|average|mean)\b", query, re.I) and (key := metric_key(query)):
+            population = q.with_only_columns(Server.latest[key].as_float().label("value")).subquery()
+            average, count = (await session.execute(
+                select(func.avg(population.c.value), func.count(population.c.value))
+            )).one()
+            if average is None:
+                return []
+            unit = "B/s" if key == "net_recv" else "%"
+            return [EvidenceItem("M", "metric", f"Average across {count} hosts with recorded values",
+                                 f"{key}={average:.1f}{unit}", 0)]
+        if re.search(r"\bonline\b", query, re.I):
+            q = q.where(Server.status == "online")
+        if key := ranked_metric(query):
+            value = Server.latest[key].as_float()
+            q = q.where(value.is_not(None)).order_by(value.desc(), Server.hostname, Server.id).limit(1)
+        else:
+            q = q.order_by(Server.hostname, Server.id).limit(8)
+        servers = (await session.scalars(q)).all()
         return [EvidenceItem("M", "metric", f"{s.hostname} ({s.status}{', simulated' if s.is_simulated else ''})",
                              f"cpu={_f(s.latest.get('cpu'))}% memory={_f(s.latest.get('memory'))}% disk={_f(s.latest.get('disk'))}% "
                              f"load={_f(s.latest.get('load'))} net_recv={_f(s.latest.get('net_recv'))}B/s "
                              f"processes={s.latest.get('processes')} last_seen={s.last_seen}", 0) for s in servers]
 
-    async def top_processes(server_id: str | None = None) -> list[EvidenceItem]:
-        sq = select(Server.id, Server.hostname).where(Server.organization_id == org_id)
+    async def top_processes(query: str = "", server_id: str | None = None) -> list[EvidenceItem]:
+        timestamps = (
+            select(ProcessSnapshot.server_id, func.max(ProcessSnapshot.timestamp).label("timestamp"))
+            .join(Server, Server.id == ProcessSnapshot.server_id)
+            .where(Server.organization_id == org_id)
+        )
         if server_id:
-            sq = sq.where(Server.id == server_id)
-        items = []
-        for sid, host in (await session.execute(sq.limit(5))).all():
-            ts = (await session.execute(select(func.max(ProcessSnapshot.timestamp)).where(ProcessSnapshot.server_id == sid))).scalar_one()
-            if ts is None:
-                continue
-            procs = (await session.execute(select(ProcessSnapshot).where(ProcessSnapshot.server_id == sid, ProcessSnapshot.timestamp == ts)
-                                           .order_by(ProcessSnapshot.memory_usage.desc()).limit(5))).scalars().all()
-            items += [EvidenceItem("P", "process", f"{p.process_name} on {host}",
-                                   f"pid={p.pid} cpu={_f(p.cpu_usage)}% memory={_f(p.memory_usage)}% threads={p.thread_count} "
-                                   f"snapshot={ts}", 1) for p in procs]
-        return items
+            timestamps = timestamps.where(Server.id == server_id)
+        latest = timestamps.group_by(ProcessSnapshot.server_id).subquery()
+        value = ProcessSnapshot.cpu_usage if metric_key(query) == "cpu" else ProcessSnapshot.memory_usage
+        q = (
+            select(ProcessSnapshot, Server.hostname)
+            .join(Server, Server.id == ProcessSnapshot.server_id)
+            .join(latest, (latest.c.server_id == ProcessSnapshot.server_id) &
+                          (latest.c.timestamp == ProcessSnapshot.timestamp))
+            .where(value.is_not(None))
+            .order_by(value.desc(), Server.hostname, ProcessSnapshot.pid)
+            .limit(5)
+        )
+        return [EvidenceItem("P", "process", f"{p.process_name} on {host}",
+                             f"pid={p.pid} cpu={_f(p.cpu_usage)}% memory={_f(p.memory_usage)}% threads={p.thread_count} "
+                             f"snapshot={p.timestamp}", 1) for p, host in (await session.execute(q)).all()]
 
-    async def recent_incidents(server_id: str | None = None) -> list[EvidenceItem]:
-        query = select(Incident).where(Incident.organization_id == org_id)
+    async def recent_incidents(query: str = "", server_id: str | None = None) -> list[EvidenceItem]:
+        statement = select(Incident).where(Incident.organization_id == org_id)
         if server_id:
-            query = query.where(Incident.server_id == server_id)
-        rows = (await session.scalars(query.order_by(Incident.detected_at.desc()).limit(6))).all()
+            statement = statement.where(Incident.server_id == server_id)
+        if severity := re.search(r"\b(critical|high|medium|low)\b", query, re.I):
+            statement = statement.where(Incident.severity == severity[0].lower())
+        if re.search(r"\b(memory|ram)\b", query, re.I):
+            statement = statement.where(or_(Incident.title.ilike("%memory%"),
+                                            cast(Incident.affected_metrics, String).ilike("%memory%")))
+        rows = (await session.scalars(statement.order_by(Incident.detected_at.desc(), Incident.id).limit(
+            1 if re.search(r"\b(latest|last|most recent)\b", query, re.I) else 6
+        ))).all()
         out = []
         for i in rows:
             d = (await session.execute(select(AIDiagnosis.summary).where(AIDiagnosis.incident_id == i.id)
@@ -154,21 +186,24 @@ def build_assistant(session: AsyncSession, c: Container, org_id: str) -> Assista
         )
         if server_id:
             statement = statement.where(LogEntry.server_id == server_id)
+        if re.search(r"\bmemory\b", query, re.I):
+            statement = statement.where(or_(LogEntry.message.ilike("%memory%"), LogEntry.message.ilike("%oom%")))
+        if re.search(r"\berror\b", query, re.I):
+            statement = statement.where(LogEntry.severity.in_(("ERROR", "CRITICAL")))
+        if re.search(r"\bwarning(?:s)?\b", query, re.I):
+            statement = statement.where(LogEntry.severity == "WARNING")
         rows = (await session.execute(statement.group_by(LogEntry.event_signature, LogEntry.severity)
                                       .order_by(func.sum(LogEntry.occurrences).desc()).limit(6))).all()
         return [EvidenceItem("L", "log", f"{r[1]} {r[0]}", f"count={r[2]} sample={r[3][:300]}", 1) for r in rows]
 
     async def knowledge_search(query: str) -> list[EvidenceItem]:
-        try:
-            results, _, _ = await knowledge_service.search(session, c, org_id, query, "hybrid", 4)
-        except Exception:
-            return []
+        results, _, _ = await knowledge_service.search(session, c, org_id, query, "hybrid", 4)
         return [EvidenceItem("D", "document", r.citation(), r.chunk.text, 2) for r in results]
 
     tools = ToolRegistry([
-        Tool("fleet_metrics", "latest metrics per server", fleet_metrics, {"server_id": str}),
-        Tool("top_processes", "top processes from the latest snapshot", top_processes, {"server_id": str}),
-        Tool("recent_incidents", "recent incidents with diagnoses", recent_incidents, {"server_id": str}),
+        Tool("fleet_metrics", "latest metrics per server", fleet_metrics, {"query": str, "server_id": str}),
+        Tool("top_processes", "top processes from the latest snapshot", top_processes, {"query": str, "server_id": str}),
+        Tool("recent_incidents", "recent incidents with diagnoses", recent_incidents, {"query": str, "server_id": str}),
         Tool("log_signatures", "most frequent warning/error signatures", log_signatures, {"query": str, "server_id": str}),
         Tool("knowledge_search", "hybrid search over the knowledge base", knowledge_search, {"query": str}),
     ], max_calls=5)

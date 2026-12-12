@@ -44,16 +44,30 @@ class ToolRegistry:
         return await tool.fn(**kwargs)
 
 
-# Deterministic intent routing: keyword patterns -> tools. Bounded and auditable
-# (an LLM planner could replace this, but routing stays allow-listed).
-ROUTES: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\b(process|processes|pid|consum|memory hog|top)\b", re.I), "top_processes"),
-    (re.compile(r"\b(incident|outage|happened|similar|previous|history|last)\b", re.I), "recent_incidents"),
-    (re.compile(r"\b(log|error|exception|signature|warning)\b", re.I), "log_signatures"),
-    (re.compile(r"\b(cpu|memory|disk|network|load|utili[sz]ation|usage|server|host|fleet|health)\b", re.I), "fleet_metrics"),
-]
+# Route explicit requests before generic metric keywords.
+METRICS = {"cpu": "cpu", "memory": "memory", "ram": "memory", "disk": "disk",
+           "network": "net_recv"}
+
+
+def metric_key(question: str) -> str | None:
+    return next((key for word, key in METRICS.items() if re.search(rf"\b{word}\b", question, re.I)), None)
+
+
+def ranked_metric(question: str) -> str | None:
+    if re.search(r"\b(highest|most|maximum|top)\b", question, re.I):
+        return metric_key(question)
+    return None
 
 
 def route(question: str) -> list[str]:
-    picked = [tool for pat, tool in ROUTES if pat.search(question)]
-    return list(dict.fromkeys(picked + ["knowledge_search"]))
+    patterns = (
+        (r"\b(documentation|runbooks?|knowledge|explain)\b", "knowledge_search"),
+        (r"\b(process(?:es)?|pid)\b", "top_processes"),
+        (r"\b(incidents?|outages?)\b", "recent_incidents"),
+        (r"\b(logs?|errors?|exceptions?|signature|warning)\b", "log_signatures"),
+        (r"\b(cpu|memory|ram|disk|network|load|utili[sz]ation|usage|servers?|hosts?|fleet|health)\b", "fleet_metrics"),
+    )
+    for pattern, tool in patterns:
+        if re.search(pattern, question, re.I):
+            return [tool]
+    return ["knowledge_search"]

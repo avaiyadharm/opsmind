@@ -288,7 +288,7 @@ The latest checked `main` run passed all six jobs at commit `2839aa0`. The numer
 | Architecture and APIs | [Architecture and sequences](ARCHITECTURE.md) · [API and demo](docs/API_AND_DEMO.md) |
 | Computer science fundamentals | [Operating systems](docs/OS_CONCEPTS.md) · [OOP](docs/OOP_PATTERNS.md) · [Data structures and algorithms](docs/DSA.md) |
 | ML and deep learning | [Evaluation methodology](docs/ML_EVALUATION.md) · [Public dataset protocol](docs/V2_DATASETS.md) |
-| RAG and generative AI | [Retrieval evaluation](docs/RAG_EVALUATION.md) · [Diagnosis evaluation](reports/diagnosis_evaluation_llm.md) |
+| RAG and generative AI | [Retrieval evaluation](docs/RAG_EVALUATION.md) · [Diagnosis evaluation](reports/diagnosis_evaluation_llm.md) · [Assistant runtime](docs/AI_ASSISTANT_RUNTIME.md) |
 | Distributed systems | [Delivery guarantees and scaling](docs/DISTRIBUTED_SYSTEMS.md) · [V4 architecture decisions](docs/V4_ARCHITECTURAL_DECISIONS.md) |
 | Database engineering | [ER diagram, indexes, and storage](docs/DATABASE.md) |
 | Security | [Security model](docs/SECURITY.md) · [Dependency inventory](reports/v4_final/dependency_audit.json) |

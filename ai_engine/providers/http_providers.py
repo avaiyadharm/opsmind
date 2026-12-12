@@ -21,11 +21,17 @@ class OllamaProvider(LLMProvider):
         self.num_thread = num_thread
 
     async def complete(self, messages: list[Message], json_mode: bool = False, max_tokens: int = 1200) -> str:
+        return await self._chat(messages, "json" if json_mode else None, max_tokens)
+
+    async def complete_structured(self, messages: list[Message], schema: dict, max_tokens: int) -> str:
+        return await self._chat(messages, schema, max_tokens)
+
+    async def _chat(self, messages: list[Message], output_format: str | dict | None, max_tokens: int) -> str:
         body = {"model": self.model, "stream": False, "messages": [m.__dict__ for m in messages],
                 "options": {"temperature": 0.1, "num_predict": max_tokens,
                             **({"num_thread": self.num_thread} if self.num_thread else {})}}
-        if json_mode:
-            body["format"] = "json"
+        if output_format is not None:
+            body["format"] = output_format
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as c:
                 r = await c.post(f"{self.base_url}/api/chat", json=body)
@@ -37,8 +43,11 @@ class OllamaProvider(LLMProvider):
     async def health(self) -> bool:
         try:
             async with httpx.AsyncClient(timeout=3) as c:
-                return (await c.get(f"{self.base_url}/api/tags")).status_code == 200
-        except httpx.HTTPError:
+                response = await c.get(f"{self.base_url}/api/tags")
+                response.raise_for_status()
+                target = self.model if ":" in self.model.rsplit("/", 1)[-1] else f"{self.model}:latest"
+                return any(item.get("name") == target for item in response.json().get("models", []))
+        except (httpx.HTTPError, ValueError, AttributeError):
             return False
 
 

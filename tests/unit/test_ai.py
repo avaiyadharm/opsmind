@@ -257,3 +257,94 @@ async def test_historical_evidence_cannot_verify_current_incident_hypothesis():
     verify(report, [EvidenceItem("H1", "incident", "Prior outage", "A prior event involved database replication")], ctx())
     cause = report.potential_root_causes[0]
     assert not cause.verified and cause.confidence == "low"
+
+
+async def test_assistant_generates_general_explanations_without_retrieval():
+    from ai_engine.assistant import Assistant
+
+    provider = ScriptedProvider([
+        "Paging divides virtual memory into fixed-size blocks.",
+        "Thrashing is excessive page swapping.",
+    ])
+    assistant = Assistant(provider, ToolRegistry([]))
+    first = await assistant.ask("How does paging work?")
+    answer = await assistant.ask("How does that relate to thrashing?", [{"role": "assistant", "content": first.answer}])
+    assert "page swapping" in answer.answer and answer.model_name == provider.label
+    assert answer.tools_used == [] and answer.evidence == []
+    assert first.answer in provider.calls[1][-1].content
+
+
+async def test_assistant_provider_deadline_returns_retrieved_evidence():
+    from ai_engine.assistant import Assistant
+    from rag_engine.generation.context import EvidenceItem
+
+    class SlowProvider(ScriptedProvider):
+        async def complete(self, messages, json_mode=False, max_tokens=1200):
+            await asyncio.sleep(60)
+            raise AssertionError("Generation should have been cancelled")
+
+    async def search(query):
+        return [EvidenceItem("chunk", "document", "Runbook", f"Check scheduling for {query}.")]
+
+    assistant = Assistant(SlowProvider([]), ToolRegistry([Tool("knowledge_search", "", search, {"query": str})]),
+                          provider_deadline=0.01)
+    answer = await asyncio.wait_for(assistant.ask("Find documentation about CPU contention"), timeout=1)
+    assert answer.model_name == "deterministic-rules"
+    assert "Runbook" in answer.answer and "[D1]" in answer.answer
+    assert answer.trace[-1]["error"] == "TimeoutError"
+
+
+async def test_semantic_route_cannot_invoke_unregistered_tools():
+    from ai_engine.assistant import Assistant
+
+    provider = ScriptedProvider([json.dumps({"mode": "operational", "tool": "shell", "query": "test"})])
+    answer = await Assistant(provider, ToolRegistry([])).ask("Which machine is struggling?")
+    assert answer.fallback_reason == "ValidationError"
+    assert not answer.tools_used
+
+
+@pytest.mark.parametrize("plan", [
+    {"mode": "operational", "tool": "fleet_metrics", "query": "highest CPU usage"},
+    {"mode": "general", "answer": "The busiest host is likely to have the highest CPU usage."},
+])
+async def test_semantic_plan_rewrites_an_unseen_operational_question(plan):
+    from ai_engine.assistant import Assistant
+    from rag_engine.generation.context import EvidenceItem
+
+    async def fleet(query):
+        assert query.casefold() == "highest cpu usage"
+        return [EvidenceItem("sample", "metric", "web-01", "cpu=71.0%")]
+
+    provider = ScriptedProvider([json.dumps(plan)])
+    tools = ToolRegistry([Tool("fleet_metrics", "", fleet, {"query": str})])
+    answer = await Assistant(provider, tools).ask("Which host is working the hardest?")
+    assert len(provider.calls) == 1
+    assert answer.tools_used == ["fleet_metrics"]
+    assert "71.0%" in answer.answer and "[M1]" in answer.answer
+    assert answer.mode == "operational"
+
+
+async def test_mixed_answer_separates_model_explanation_from_missing_live_data():
+    from ai_engine.assistant import Assistant
+
+    async def fleet(query):
+        assert query == "memory trend across hosts"
+        return []
+
+    provider = ScriptedProvider([json.dumps({
+        "mode": "mixed", "answer": "A memory leak retains allocations after they are no longer needed.",
+        "tool": "fleet_metrics", "query": "memory trend across hosts",
+    })])
+    tools = ToolRegistry([Tool("fleet_metrics", "", fleet, {"query": str})])
+    answer = await Assistant(provider, tools).ask("Explain memory leaks and check our hosts for sustained growth.")
+    assert answer.mode == "mixed" and answer.insufficient_evidence
+    assert answer.fallback_reason == "evidence_unavailable"
+    assert "retains allocations" in answer.answer and "Insufficient evidence" in answer.answer
+    assert answer.tools_used == ["fleet_metrics"] and not answer.evidence
+
+
+async def test_ambiguous_operational_followup_does_not_guess_a_host():
+    from ai_engine.assistant import Assistant
+
+    answer = await Assistant(None, ToolRegistry([])).ask("What about its disk?")
+    assert "Which server" in answer.answer and not answer.tools_used

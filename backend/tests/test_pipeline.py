@@ -203,3 +203,28 @@ async def test_diagnosis_intent_deduplicates_republished_jobs(app_ctx):
     await asyncio.gather(pool.handle(first), pool.handle(second))
     async with get_sessionmaker()() as session:
         assert (await session.scalar(select(func.count()).select_from(AIDiagnosis))) == 1
+
+
+async def test_assistant_ranks_tenant_metrics_and_resolves_followup(app_ctx):
+    _, client = app_ctx
+    headers = auth(await register_and_login(client))
+    for host, cpu in [("cool-host", 5), ("busy-host", 72)]:
+        registered, agent_headers = await register_agent(client, machine_id=host, hostname=host)
+        response = await client.post("/api/v1/metrics/batch", headers=agent_headers,
+                                     json={"events": [ev(datetime.now(UTC), cpu)]})
+        assert response.status_code == 200
+
+    question = "Which server has the highest CPU usage?"
+    response = await client.post("/api/v1/ai/chat", headers=headers, json={"message": question})
+    assert response.status_code == 200
+    assert "busy-host" in response.json()["answer"] and "72.0%" in response.json()["answer"]
+    response = await client.post("/api/v1/ai/chat", headers=headers, json={"message": "What about that server's memory?",
+                                 "history": [{"role": "user", "content": question}]})
+    assert "busy-host" in response.json()["answer"] and "41.0%" in response.json()["answer"]
+
+    other = auth(await register_and_login(client, email="other@example.com", org="Org B"))
+    response = await client.post("/api/v1/ai/chat", headers=other, json={"message": question})
+    assert response.json()["evidence"] == []
+    response = await client.post("/api/v1/ai/chat", headers=other,
+                                 json={"message": question, "server_id": registered["server_id"]})
+    assert response.status_code == 404

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import ContainerDep, OperatorDep, SessionDep, UserDep, org_server
@@ -20,13 +21,18 @@ async def chat(body: ChatIn, user: UserDep, session: SessionDep, c: ContainerDep
     if body.server_id:
         await org_server(session, user, body.server_id)
     assistant = diagnosis_service.build_assistant(session, c, user.organization_id)
-    with metrics_timer("assistant_seconds"):
-        ans = await assistant.ask(body.message, body.history, body.server_id)
-    audit(session, user.organization_id, user.id, "ai.chat", "assistant", None, tools=ans.tools_used, model=ans.model_name)
-    await session.commit()
+    try:
+        async with asyncio.timeout(42):
+            with metrics_timer("assistant_seconds"):
+                ans = await assistant.ask(body.message, body.history, body.server_id)
+            audit(session, user.organization_id, user.id, "ai.chat", "assistant", None, tools=ans.tools_used, model=ans.model_name)
+            await session.commit()
+    except TimeoutError:
+        raise HTTPException(504, "The assistant timed out. Try again or narrow the question to one server.") from None
     payload = ChatOut(answer=ans.answer, evidence=[{"id": e.id, "kind": e.kind, "title": e.title, "content": e.content[:800]}
                                                    for e in ans.evidence], tools_used=ans.tools_used,
-                      model_name=ans.model_name, insufficient_evidence=ans.insufficient_evidence, trace=ans.trace)
+                      model_name=ans.model_name, insufficient_evidence=ans.insufficient_evidence, trace=ans.trace,
+                      mode=ans.mode, fallback_reason=ans.fallback_reason)
     if not body.stream:
         return payload
 
@@ -49,7 +55,7 @@ async def diagnose(body: DiagnoseIn, user: OperatorDep, session: SessionDep, c: 
 async def status(user: UserDep, c: ContainerDep):
     healthy = await c.provider.health() if c.provider else True
     return {"provider": c.settings.llm_provider, "model": c.provider.label if c.provider else "deterministic-rules",
-            "healthy": healthy, "error": c.provider_error,
+            "healthy": healthy, "error": "Provider configuration unavailable" if c.provider_error else None,
             "circuit": getattr(getattr(c.provider, "breaker", None), "state", None)}
 
 
