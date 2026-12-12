@@ -53,8 +53,7 @@ test("record the current application on the synthetic showcase stack", async ({ 
   });
   expect(servers.ok()).toBeTruthy();
   const inventory = await servers.json();
-  if (inventory.items.length !== 4 || inventory.total !== 4 ||
-      !inventory.items.every((host: { is_simulated: boolean }) => host.is_simulated)) {
+  if (inventory.items.length !== 4 || inventory.total !== 4 || !inventory.items.every((host: { is_simulated: boolean }) => host.is_simulated)) {
     throw new Error("Expected an isolated inventory of four simulated hosts before recording");
   }
   await expect(login).toHaveURL(/\/overview/);
@@ -62,7 +61,10 @@ test("record the current application on the synthetic showcase stack", async ({ 
   await auth.close();
 
   const recording = await browser.newContext({
-    baseURL, viewport, storageState, colorScheme: "dark",
+    baseURL,
+    viewport,
+    storageState,
+    colorScheme: "dark",
     recordVideo: { dir: output, size: viewport },
   });
   const page = await recording.newPage();
