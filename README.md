@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#video-demonstration">Watch Demo</a> ·
-  <a href="https://opsmind-v4-demo.pages.dev/">Live Demo</a> ·
+  <a href="https://opsmind-v4-demo.pages.dev/">Interactive Replay</a> ·
   <a href="#application-showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -27,38 +27,34 @@ When a service slows down, the clues are often split across host metrics, proces
 
 ## Video demonstration
 
-[![Watch the 87-second OpsMind demonstration](docs/demo/opsmind-demo-thumbnail.png)](https://github.com/avaiyadharm/opsmind/releases/download/opsmind-v4-demo/opsmind-demo.mp4)
+[![Preview the latest OpsMind walkthrough](docs/demo/opsmind-demo-thumbnail.png)](docs/demo/opsmind-demo-preview.gif)
 
-Follow a synthetic CPU spike from live telemetry to a generated incident, cited diagnosis, and queue inspection. The recording uses deterministic diagnosis and hybrid retrieval with hashing embeddings. [Accessible transcript](docs/demo/TRANSCRIPT.md) · [Interactive replay setup](docs/demo/DEPLOYMENT.md)
+The 2-minute, 24-second walkthrough follows four simulated Linux hosts from streaming metrics through a detected CPU incident, cited investigation, and background job inspection. Ollama answers the general conversation on screen. OpsMind uses scoped data queries for the cited CPU ranking and deterministic rules for the incident diagnosis.
+
+[Animated preview](docs/demo/opsmind-demo-preview.gif) · [Caption transcript](docs/demo/TRANSCRIPT.md) · [Recording guide](docs/demo/RECORDING_GUIDE.md)
 
 ## Interactive demo
 
-[Explore the public replay](https://opsmind-v4-demo.pages.dev/) to replay a recorded CPU spike, inspect incident evidence, and explore service dependencies, model results, and job counts. It uses simulated telemetry and recorded deterministic diagnoses. Playback runs in the browser without an account or a live backend. [Deployment and maintenance guide](docs/demo/DEPLOYMENT.md)
+[Explore the public replay](https://opsmind-v4-demo.pages.dev/) to replay a recorded CPU spike, inspect incident evidence, and explore service dependencies, model results, and job counts. This read-only replay uses recorded synthetic telemetry and deterministic diagnoses. Playback runs in the browser without an account or backend. [Deployment and maintenance guide](docs/demo/DEPLOYMENT.md)
 
 ## Application showcase
 
-![OpsMind V4 dark infrastructure overview showing fleet utilization, recent incidents, and four simulated hosts](docs/screenshots/redesign/01-overview-dark.png)
+![Current infrastructure overview with synthetic Docker telemetry](docs/screenshots/latest/01-overview-dark.png)
 
-View the [mobile overview](docs/screenshots/redesign/09-overview-mobile.png) and [mobile navigation](docs/screenshots/redesign/10-navigation-mobile.png). Earlier workspace captures appear in the gallery below.
-
-The screenshots show the running V4 application with simulated telemetry and seeded incidents. The demo uses deterministic diagnosis.
+| Evidence-based incident investigation | Conversational AI |
+| --- | --- |
+| ![Observed facts and advisory diagnosis](docs/screenshots/latest/08-incident-diagnosis.png) | ![Ollama conversation and cited fleet ranking](docs/screenshots/latest/09-ai-assistant.png) |
 
 <details>
-<summary>View the other seven V4 screens</summary>
+<summary>Browse the monitoring and engineering workspaces</summary>
 
-| Light theme | Server metrics and processes |
-| --- | --- |
-| ![Infrastructure overview in light mode](docs/screenshots/redesign/02-overview-light.png) | ![Server detail with CPU, memory, network, and process data](docs/screenshots/v4/03-server-detail.png) |
-
-| Incident diagnosis | AI assistant |
-| --- | --- |
-| ![Incident diagnosis with evidence references, timeline, and investigation steps](docs/screenshots/v4/04-incident-diagnosis.png) | ![AI assistant with retrieved telemetry and runbook citations](docs/screenshots/v4/05-ai-assistant.png) |
-
-| Service dependency map | ML analytics |
-| --- | --- |
-| ![Service dependency graph with affected nodes highlighted](docs/screenshots/v4/06-service-map.png) | ![ML analytics showing model comparisons and confusion matrices](docs/screenshots/v4/07-ml-analytics.png) |
-
-![Organization settings showing durable job queue counters and an audit log](docs/screenshots/v4/08-analysis-queue.png)
+| Monitoring | Investigation | Engineering |
+| --- | --- | --- |
+| [Server inventory](docs/screenshots/latest/02-server-inventory.png) | [Incident list](docs/screenshots/latest/07-incidents.png) | [ML analytics](docs/screenshots/latest/12-ml-analytics.png) |
+| [Host detail](docs/screenshots/latest/03-server-detail.png) | [Knowledge retrieval](docs/screenshots/latest/10-knowledge-base.png) | [Job management](docs/screenshots/latest/14-job-management.png) |
+| [Live metrics](docs/screenshots/latest/04-live-metrics.png) | [Service map](docs/screenshots/latest/11-service-map.png) | [Settings](docs/screenshots/latest/13-settings.png) |
+| [Processes](docs/screenshots/latest/05-processes.png) | [Logs](docs/screenshots/latest/06-logs.png) | [Light theme](docs/screenshots/latest/15-overview-light.png) |
+| [Mobile view](docs/screenshots/latest/16-overview-mobile.png) | | |
 
 </details>
 
@@ -217,13 +213,15 @@ chmod 600 .demo-credentials
 make simulate
 ```
 
-Use [the dashboard](http://localhost:3000) and the generated demo credentials to sign in. Stop the simulator with Ctrl+C and run `docker compose down` to stop the stack while retaining named volumes.
+Use [the dashboard](http://localhost:3000) and the generated demo credentials to sign in. The simulator streams continuously until you stop it with Ctrl+C. Run `docker compose down` to stop the stack while retaining named volumes.
 
 | Mode | Configuration |
 | --- | --- |
 | Lightweight | Set `OPSMIND_EMBEDDING_BACKEND=hashing` and `OPSMIND_LLM_PROVIDER=deterministic` for CPU-light retrieval and rules-based diagnosis. |
 | Semantic retrieval | Set `WITH_DL=true` and `OPSMIND_EMBEDDING_BACKEND=sentence-transformers` in `.env`, then rebuild with `docker compose up -d --build`. This installs optional dependencies and requires MiniLM weights at first use or an available model cache. Host development uses `make setup-dl`. |
 | Optional local LLM | Set `OPSMIND_LLM_PROVIDER=ollama` and choose `OPSMIND_LLM_MODEL`, then use `docker compose --profile llm up -d`. Pull the chosen model explicitly, for example `docker compose exec ollama ollama pull qwen2.5:1.5b`. Containers connect through `COMPOSE_LLM_BASE_URL` (default `http://ollama:11434`). |
+
+After a source change, rebuild the affected services with `docker compose --profile llm up -d --build` when using Ollama.
 
 See [environment settings](.env.example), the [deployment guide](docs/V2_DEPLOYMENT.md), and the [Compose verification script](scripts/test_compose.sh).
 

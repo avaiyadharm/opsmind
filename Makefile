@@ -46,3 +46,7 @@ test-cov:
 test-e2e: e2e
 bench:            ## SQLite dev-stack benchmark → reports/benchmarks.{json,md}
 	$(PY) scripts/benchmark.py
+
+.PHONY: demo-record
+demo-record:
+	bash scripts/record_showcase.sh

@@ -1,0 +1,24 @@
+# Use with the root Compose file under a separate project and a private env file.
+services:
+  backend:
+    ports: !override ["127.0.0.1:18000:8000"]
+    environment:
+      OPSMIND_CORS_ORIGINS: '["http://localhost:13000"]'
+      OPSMIND_LLM_PROVIDER: ollama
+      OPSMIND_LLM_MODEL: qwen2.5:1.5b
+      OPSMIND_LLM_BASE_URL: http://ollama:11434
+      OPSMIND_EMBEDDING_BACKEND: hashing
+      OPSMIND_RATE_LIMIT_PER_MINUTE: 600
+      OPSMIND_NOTIFY_WEBHOOK_URL: ""
+  frontend:
+    ports: !override ["127.0.0.1:13000:3000"]
+  ml-worker:
+    environment:
+      OPSMIND_NOTIFY_WEBHOOK_URL: ""
+  ai-worker:
+    environment:
+      OPSMIND_LLM_PROVIDER: deterministic
+      OPSMIND_EMBEDDING_BACKEND: hashing
+      OPSMIND_NOTIFY_WEBHOOK_URL: ""
+  ollama:
+    ports: !reset []

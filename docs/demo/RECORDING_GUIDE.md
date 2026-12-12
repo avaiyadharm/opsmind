@@ -1,14 +1,28 @@
-# Recording guide
+# Record the OpsMind walkthrough
 
-Install the repository dependencies and Playwright Chromium with `make setup` and `(cd frontend && npx playwright install chromium)`. Make FFmpeg with H.264 encoding available on your PATH, or set `FFMPEG` to its executable path.
+The full H.264 walkthrough is exported to `docs/demo/opsmind-demo.mp4`, which Git ignores. The thumbnail, animated preview, and caption transcript can be browsed from the repository. The public interactive replay is a separate static site.
 
-From the repository root:
+## Prepare a dedicated stack
+
+Install Docker Compose with support for `!override`, Node.js, the project Python dependencies, Playwright Chromium, and FFmpeg with libx264. Use a fresh Compose project and an independent environment file containing random URL-safe values for `POSTGRES_PASSWORD` and `OPSMIND_JWT_SECRET`. Keep that file and generated demo credentials outside Git. The recording override binds the API and frontend to loopback. PostgreSQL, Redis, Qdrant, workers, and Ollama stay on the Compose network.
+
+From the repository root, set `SHOWCASE_ENV` to the private environment file and run the following in Bash. Configure the Ollama model explicitly if you already have a different local model cache. The example pulls Qwen 2.5 1.5B into the isolated cache if needed.
 
 ```bash
-OPSMIND_DEMO_SNAPSHOT="$PWD/infrastructure/demo/snapshot.json" bash scripts/record_demo.sh
-bash scripts/test_demo.sh
+umask 077
+capture_dir="$(mktemp -d)"
+compose=(docker compose --env-file "$SHOWCASE_ENV" -p opsmind-showcase
+  -f docker-compose.yml -f infrastructure/docker/showcase.compose.yml --profile llm)
+"${compose[@]}" up -d --build --wait --wait-timeout 180
+"${compose[@]}" exec -T ollama ollama pull qwen2.5:1.5b
+"${compose[@]}" exec -T -e OPSMIND_DEMO_CREDENTIALS_FILE=/tmp/showcase-creds.json backend python scripts/seed.py
+"${compose[@]}" exec -T backend cat /tmp/showcase-creds.json >"$capture_dir/credentials.json"
+CREDS_FILE="$capture_dir/credentials.json" make demo-record
+"${compose[@]}" down
+rm "$capture_dir/credentials.json"
+rmdir "$capture_dir"
 ```
 
-The recorder uses random loopback ports and a temporary frontend build, database, vector store, model registry, and credential file. It trains on synthetic data, runs the existing simulator, and records Chromium after authentication in a separate unrecorded context. The script deletes temporary services and data on exit. An optional first argument selects the MP4 and thumbnail output directory. The source MP4 is ignored by Git. Review the exported content before publishing or replacing a release asset.
+The simulator runs only during capture. The recorder checks health, authenticates before recording, requires a four-host synthetic inventory, waits for live WebSocket events, and captures real application interactions. It exports the MP4, dashboard thumbnail, five-second GIF, and screenshots in `docs/screenshots/latest/`. Set `FFMPEG` to an explicit encoder path when FFmpeg is outside your shell path. A failed check stops the export so existing assets remain available.
 
-The capture is silent with burned-in captions. Supply the [transcript](TRANSCRIPT.md) alongside the video. To regenerate the older screenshot gallery separately, run `SCREENSHOTS_DIR="$PWD/docs/screenshots/v4" bash scripts/ci_e2e.sh` against the existing isolated test harness.
+Use a fresh project name for a new recording if the earlier synthetic incidents would make the sequence ambiguous. `down` retains volumes. The separate [replay deployment guide](DEPLOYMENT.md) covers publishing recorded synthetic data without a backend.

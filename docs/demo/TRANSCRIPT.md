@@ -1,14 +1,17 @@
-# OpsMind V4 video transcript
+# OpsMind walkthrough transcript
 
-Silent walkthrough with on-screen captions. All visible operational data comes from a simulated run. Times are approximate.
+The recording is silent. The captions and interactions below describe the walkthrough in order.
 
-| Time | On screen |
+| Scene | Captions and interaction |
 | --- | --- |
-| 0:00–0:07 | **OpsMind.** Monitor infrastructure. Detect anomalies. Investigate incidents with evidence. |
-| 0:07–0:16 | **Infrastructure overview.** Four simulated Linux hosts update the dashboard through an authenticated WebSocket. |
-| 0:16–0:27 | **Server telemetry and process monitoring.** CPU, memory, disk, and network histories appear alongside process snapshots. The host agent uses concurrent collectors and a bounded offline buffer. |
-| 0:27–0:35 | **Synthetic CPU spike.** Simulated samples for `web-01` go through the actual ingestion and analysis pipeline, which creates a high-CPU incident. |
-| 0:35–0:51 | **Evidence-backed diagnosis.** Deterministic rules assemble observations and cited hypotheses. Metrics, processes, and runbooks supply evidence. Qualitative confidence is advisory, and an operator reviews recommendations. |
-| 0:51–1:02 | **Hybrid retrieval.** The assistant searches with BM25 and hashing vectors. Its response includes evidence references. This run uses deterministic responses. |
-| 1:02–1:19 | **Engineering views.** The service map shows declared dependencies. ML analytics shows measured model results. Checkpoints restore bounded detector state. Transactional outboxes retain job intent, and admins can inspect and retry failed AI jobs. The captured run had no failed AI jobs. |
-| 1:19–1:27 | **OpsMind V4.** Full-stack AIOps engineering platform. [Source repository](https://github.com/avaiyadharm/opsmind). |
+| Introduction | **OpsMind.** AI-powered infrastructure intelligence. All infrastructure shown is simulated. |
+| Infrastructure overview | Four simulated Linux hosts report through the authenticated telemetry stream. |
+| Server inventory and detail | Inspect the latest CPU, memory, and disk measurements. Open `web-01` to view host history, network rates, and process snapshots. |
+| Live metrics, processes, and logs | Select a host and observe resource trends as new samples arrive. Inspect read-only process snapshots and recorded simulator logs. |
+| CPU anomaly | The simulator sends a CPU spike. The analysis worker opens the corresponding incident. |
+| Incident investigation | Observed facts are listed separately from rule-generated hypotheses and advisory next steps. |
+| Conversational AI | Ask how backpressure protects a busy queue, then ask for a one-sentence example involving an image-processing queue. Ollama generates both replies. A question about the highest server CPU usage returns a cited telemetry record. |
+| Knowledge retrieval | Search for CPU saturation. Hybrid retrieval displays ranked passages from the indexed knowledge base with source references. |
+| Service dependencies | Inspect the declared graph linking the synthetic fleet to applications and data services. |
+| Model evaluation and background processing | Inspect measured synthetic detector results and the organization job queue. |
+| Light theme and close | The same overview is available in light mode. Explore the OpsMind source repository. |
