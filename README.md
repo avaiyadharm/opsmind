@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#video-demonstration">Watch Demo</a> ·
+  <a href="#project-demonstration">Watch Demo</a> ·
   <a href="https://opsmind-v4-demo.pages.dev/">Interactive Replay</a> ·
   <a href="#application-showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -25,13 +25,11 @@ When a service slows down, the clues are often split across host metrics, proces
 
 **OpsMind V4 is a production-oriented engineering project.** AI diagnoses present cited hypotheses for operator review. The system uses read-only diagnostic tools and leaves remediation to the operator.
 
-## Video demonstration
+## Project Demonstration
 
-[![Preview the latest OpsMind walkthrough](docs/demo/opsmind-demo-thumbnail.png)](docs/demo/opsmind-demo-preview.gif)
+![Dashboard preview from the OpsMind product demonstration](docs/demo/opsmind-demo-thumbnail.png)
 
-The 2-minute, 24-second walkthrough follows four simulated Linux hosts from streaming metrics through a detected CPU incident, cited investigation, and background job inspection. Ollama answers the general conversation on screen. OpsMind uses scoped data queries for the cited CPU ranking and deterministic rules for the incident diagnosis.
-
-[Animated preview](docs/demo/opsmind-demo-preview.gif) · [Caption transcript](docs/demo/TRANSCRIPT.md) · [Recording guide](docs/demo/RECORDING_GUIDE.md)
+The 2-minute, 20-second walkthrough covers the infrastructure dashboard, live metrics, incident views, the AI assistant, and model analytics. The full video is pending publication.
 
 ## Interactive demo
 
