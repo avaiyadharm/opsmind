@@ -29,7 +29,7 @@ When a service slows down, the clues are often split across host metrics, proces
 
 ![Dashboard preview from the OpsMind product demonstration](docs/demo/opsmind-demo-thumbnail.png)
 
-The 2-minute, 20-second walkthrough covers the infrastructure dashboard, live metrics, incident views, the AI assistant, and model analytics. The full video is pending publication.
+This 1-minute, 51-second recording of the running application shows live simulated telemetry, incident and log views, the AI assistant, and model analytics.
 
 ## Interactive demo
 
